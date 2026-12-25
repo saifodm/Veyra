@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Search, Compass, Hash, Bell, MessageCircle, Send, Check, Settings, Shield, Megaphone, RefreshCw, UserRound, Image as ImageIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
