@@ -1,21 +1,38 @@
-import { Routes, Route, useLocation } from 'react-router-dom'
-import { Search, Bell, Menu } from 'lucide-react'
+import { Routes, Route, useLocation, useNavigate } from 'react-router-dom'
+import { Search, Bell, Menu, LogOut, UserRound } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import RightRail from './components/RightRail'
 import Home from './pages/Home'
+import AuthPage from './components/AuthPage'
+import { useAuth } from './contexts/AuthContext'
+import { isSupabaseConfigured } from './lib/supabase'
 
 const pageNames = { '/explore': 'Explore', '/reels': 'Reels', '/messages': 'Messages', '/notifications': 'Notifications', '/profile': 'Your profile', '/settings': 'Settings', '/create': 'Create a post' }
 function Placeholder({ title }) { return <section className="placeholder"><span className="eyebrow">COMING INTO FOCUS</span><h1>{title}</h1><p>This space is part of the Veyra foundation. We'll build its working features in the next phases.</p></section> }
-export default function App() {
+
+function SignedInApp() {
   const location = useLocation()
+  const navigate = useNavigate()
   const title = pageNames[location.pathname]
+  const { user, signOut } = useAuth()
+  async function handleSignOut() {
+    try { await signOut(); navigate('/', { replace: true }) }
+    catch (error) { console.error('Sign out failed:', error.message) }
+  }
   return <div className="app-shell">
     <Sidebar/>
-    <header className="mobile-header"><button className="icon-button"><Menu/></button><span className="brand-word">veyra</span><button className="icon-button"><Bell/></button></header>
+    <header className="mobile-header"><button className="icon-button" aria-label="Menu"><Menu/></button><span className="brand-word">veyra</span><button className="icon-button" onClick={handleSignOut} aria-label="Log out"><LogOut size={19}/></button></header>
     <main className="main-area">
-      {title && <div className="topbar"><div className="search-box"><Search size={17}/><span>Search people, places and ideas</span></div><button className="icon-button"><Bell size={20}/></button></div>}
+      <div className="topbar"><div className="search-box"><Search size={17}/><span>Search people, places and ideas</span></div><div className="account-chip"><span className="account-avatar"><UserRound size={16}/></span><span>{user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Your account'}</span><button className="icon-button account-logout" onClick={handleSignOut} title="Log out" aria-label="Log out"><LogOut size={17}/></button></div><button className="icon-button" aria-label="Notifications"><Bell size={20}/></button></div>
       <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes><RightRail/></div>
     </main>
     <nav className="mobile-nav"><a href="/">Home</a><a href="/explore">Explore</a><a href="/create">Create</a><a href="/messages">Inbox</a><a href="/profile">Profile</a></nav>
   </div>
+}
+
+export default function App() {
+  const { user, loading } = useAuth()
+  if (!isSupabaseConfigured) return <div className="config-screen"><span className="brand-word">veyra</span><h1>Connect your Veyra project</h1><p>Supabase settings are missing. Check that your .env file contains the project URL and public key, then restart the development server.</p></div>
+  if (loading) return <div className="auth-loading"><span className="brand-word">veyra</span><span>Getting your space ready…</span></div>
+  return user ? <SignedInApp/> : <AuthPage/>
 }
