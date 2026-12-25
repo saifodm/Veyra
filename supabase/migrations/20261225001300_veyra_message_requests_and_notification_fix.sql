@@ -30,6 +30,30 @@ $$;
 revoke all on function public.list_veyra_notifications() from public;
 grant execute on function public.list_veyra_notifications() to authenticated;
 
+create or replace function public.start_veyra_conversation(p_other_user_id uuid)
+returns uuid language plpgsql security definer set search_path=public
+as $
+declare new_conversation uuid; target_private boolean; viewer_follows boolean; target_follows boolean;
+begin
+ if auth.uid() is null or p_other_user_id=auth.uid() then raise exception 'Choose another account'; end if;
+ select is_private into target_private from public.profiles where id=p_other_user_id and account_status='active';
+ if not found then raise exception 'Account unavailable'; end if;
+ select exists(select 1 from public.follows where follower_id=auth.uid() and followed_id=p_other_user_id and status='accepted') into viewer_follows;
+ select exists(select 1 from public.follows where follower_id=p_other_user_id and followed_id=auth.uid() and status='accepted') into target_follows;
+ if not viewer_follows then raise exception 'Follow this account before opening a conversation.'; end if;
+ if target_private and not target_follows then raise exception 'This private account must follow you back before direct messaging is available. You can send a message request instead.'; end if;
+ select c.id into new_conversation from public.conversations c
+ where public.veyra_is_conversation_member(c.id,auth.uid()) and public.veyra_is_conversation_member(c.id,p_other_user_id)
+ and (select count(*) from public.conversation_members cm where cm.conversation_id=c.id)=2 limit 1;
+ if new_conversation is not null then return new_conversation; end if;
+ insert into public.conversations default values returning id into new_conversation;
+ insert into public.conversation_members(conversation_id,user_id) values(new_conversation,auth.uid()),(new_conversation,p_other_user_id);
+ return new_conversation;
+end;
+$;
+revoke all on function public.start_veyra_conversation(uuid) from public;
+grant execute on function public.start_veyra_conversation(uuid) to authenticated;
+
 create table if not exists public.veyra_message_requests(
  id uuid primary key default gen_random_uuid(),
  sender_id uuid not null references public.profiles(id) on delete cascade,
