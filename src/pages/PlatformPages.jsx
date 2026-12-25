@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Search, Compass, Hash, Bell, MessageCircle, Send, Check, Settings, Shield, Megaphone, RefreshCw, UserRound, Image as ImageIcon } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -45,6 +45,7 @@ export function NotificationsPage() {
 
 export function MessagesPage() {
   const {user}=useAuth()
+  const [searchParams]=useSearchParams()
   const [conversations,setConversations]=useState([])
   const [active,setActive]=useState('')
   const [messages,setMessages]=useState([])
@@ -54,7 +55,7 @@ export function MessagesPage() {
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   async function loadConversations(){const {data,error:e}=await supabase.rpc('list_veyra_conversations');if(e)setError(e.message);else setConversations(data||[])}
-  useEffect(()=>{loadConversations()},[])
+  useEffect(()=>{loadConversations();const target=searchParams.get('conversation');if(target)setActive(target)},[searchParams])
   useEffect(()=>{if(!active)return;let channel;async function load(){const {data,error:e}=await supabase.from('messages').select('id,body,sender_id,created_at,read_at').eq('conversation_id',active).order('created_at');if(e)setError(e.message);else setMessages(data||[]);await supabase.rpc('mark_veyra_conversation_read',{p_conversation_id:active})}load();channel=supabase.channel('veyra-messages-'+active).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+active},load).subscribe();return()=>{if(channel)supabase.removeChannel(channel)}},[active])
   async function findPeople(value){setSearch(value);if(value.trim().length<2){setPeople([]);return}const {data,error:e}=await supabase.rpc('search_veyra',{p_query:value});if(e)setError(e.message);else setPeople((data||[]).filter(x=>x.result_type==='user'))}
   async function start(person){const {data,error:e}=await supabase.rpc('start_veyra_conversation',{p_other_user_id:person.id});if(e)setError(e.message);else{setActive(data);setSearch('');setPeople([]);await loadConversations()}}
