@@ -61,7 +61,7 @@ export default function Profile() {
 
   async function uploadImage(file, kind) {
     if (!file || !profile || !supabase) return
-    if (!file.type.startsWith('image/')) { setError('Please choose an image file.'); return }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { setError('Please choose a JPG, PNG or WebP image. GIF files are not supported.'); return }
     if (file.size > 5 * 1024 * 1024) { setError('Images must be 5 MB or smaller.'); return }
     setUploading(kind); setError('')
     try {
@@ -120,14 +120,14 @@ export default function Profile() {
   return <section className="profile-page">
     <div className="profile-cover" style={profile.banner_url ? { backgroundImage: `linear-gradient(180deg,rgba(0,0,0,.03),rgba(0,0,0,.12)),url("${profile.banner_url}")` } : undefined}>
       {isOwner && <button className="profile-cover-edit" onClick={() => bannerInput.current?.click()} disabled={!!uploading}><Camera size={15}/>{uploading === 'banner' ? 'Uploading…' : 'Edit cover'}</button>}
-      <input ref={bannerInput} type="file" accept="image/*" hidden onChange={e => uploadImage(e.target.files?.[0], 'banner')}/>
+      <input ref={bannerInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => uploadImage(e.target.files?.[0], 'banner')}/>
     </div>
     <div className="profile-main">
       <div className="profile-identity-row">
         <div className="profile-avatar-wrap">
           <img className="profile-avatar" src={profile.avatar_url || fallbackAvatar} alt={profile.display_name || profile.username} onError={e => { e.currentTarget.src = fallbackAvatar }}/>
           {isOwner && <button className="profile-avatar-edit" aria-label="Change profile photo" onClick={() => avatarInput.current?.click()}><Camera size={15}/></button>}
-          <input ref={avatarInput} type="file" accept="image/*" hidden onChange={e => uploadImage(e.target.files?.[0], 'avatar')}/>
+          <input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => uploadImage(e.target.files?.[0], 'avatar')}/>
         </div>
         <div className="profile-actions">
           {isOwner ? <button className="profile-secondary" onClick={() => { setEditing(v => !v); setError('') }}><Settings2 size={15}/>{editing ? 'Close editor' : 'Edit profile'}</button> :
