@@ -50,7 +50,7 @@ begin
  insert into public.conversation_members(conversation_id,user_id) values(new_conversation,auth.uid()),(new_conversation,p_other_user_id);
  return new_conversation;
 end;
-$;
+$$;
 revoke all on function public.start_veyra_conversation(uuid) from public;
 grant execute on function public.start_veyra_conversation(uuid) to authenticated;
 
