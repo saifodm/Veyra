@@ -16,7 +16,7 @@ function SignedInApp() {
   const location = useLocation()
   const navigate = useNavigate()
   const title = pageNames[location.pathname]
-  const { user, role, signOut } = useAuth()
+  const { user, profile, role, signOut } = useAuth()
   async function handleSignOut() {
     try { await signOut(); navigate('/', { replace: true }) }
     catch (error) { console.error('Sign out failed:', error.message) }
@@ -27,15 +27,16 @@ function SignedInApp() {
     <main className="main-area">
       <div className="topbar"><div className="search-box"><Search size={17}/><span>Search people, places and ideas</span></div><details className="account-menu">
         <summary className="account-chip" aria-label="Open account menu">
-          <span className="account-avatar"><UserRound size={16}/></span>
+          <span className="account-avatar">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : <UserRound size={16}/>}</span>
           <span className="account-name">{user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Your account'}</span>
           {role !== 'user' && <span className={`account-role-badge role-${role}`}>{role === 'subscribed_member' ? 'Subscribed' : role}</span>}
           <ChevronDown className="account-chevron" size={15}/>
         </summary>
         <div className="account-dropdown">
           <div className="account-dropdown-header">
-            <strong>{user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Your account'}</strong>
-            <small>{user?.email || ''}</small>
+            <span className="account-dropdown-avatar">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : <UserRound size={19}/>}</span>
+            <div className="account-dropdown-identity"><strong>{user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Your account'}</strong>
+            <small>{user?.email || ''}</small></div>
           </div>
           <NavLink to="/profile" className="account-dropdown-link"><UserRound size={16}/> My Profile</NavLink>
           <NavLink to="/settings" className="account-dropdown-link"><Settings size={16}/> Edit Settings</NavLink>
@@ -46,7 +47,7 @@ function SignedInApp() {
       </details><button className="icon-button" aria-label="Notifications"><Bell size={20}/></button></div>
       <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="/profile" element={<Profile/>}/><Route path="/profile/:username" element={<Profile/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
     </main>
-    <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink>{(role === 'owner' || role === 'admin' || role === 'moderator') && <NavLink to="/staff">Staff</NavLink>}</nav>
+    <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink></nav>
   </div>
 }
 
