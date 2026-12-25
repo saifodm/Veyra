@@ -316,7 +316,8 @@ drop trigger if exists veyra_follow_notification on public.follows;
 create trigger veyra_follow_notification after insert or update of status on public.follows for each row execute function public.notify_veyra_follow();
 
 
-create or replace function public.get_veyra_staff_user(p_user_id uuid)
+drop function if exists public.get_veyra_staff_user(uuid);
+create function public.get_veyra_staff_user(p_user_id uuid)
 returns table(id uuid,username text,display_name text,role text,created_at timestamptz,avatar_url text,bio text,website text,location text,post_count bigint,follower_count bigint,following_count bigint,is_verified boolean,account_status text)
 language plpgsql stable security definer set search_path=public
 as $$
