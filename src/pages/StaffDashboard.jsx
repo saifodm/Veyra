@@ -10,7 +10,7 @@ const roleLabels = {
   user: 'User',
   subscribed_member: 'Subscribed member',
 }
-const roleOptions = ['admin', 'moderator', 'user', 'subscribed_member']
+const roleOptions = ['admin', 'moderator', 'user']
 
 export default function StaffDashboard() {
   const { user, role } = useAuth()
