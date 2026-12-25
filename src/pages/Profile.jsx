@@ -206,11 +206,18 @@ export default function Profile() {
       if (exists) {
         const { error: e } = await supabase.from('profile_pins').delete().eq('profile_id', user.id).eq('post_id', postId)
         if (e) throw e
-        setPins(current => current.filter(x => x.post_id !== postId))
+        const remaining = pins.filter(x => x.post_id !== postId)
+        for (let i = 0; i < remaining.length; i++) {
+          const { error: reorderError } = await supabase.from('profile_pins').update({ position: i }).eq('profile_id', user.id).eq('post_id', remaining[i].post_id)
+          if (reorderError) throw reorderError
+        }
+        setPins(remaining.map((item, index) => ({ ...item, position: index })))
         setNotice('Post unpinned.')
       } else {
         if (pins.length >= 3) { setError('You can pin up to 3 posts. Unpin one first.'); return }
-        const { error: e } = await supabase.from('profile_pins').insert({ profile_id: user.id, post_id: postId, position: pins.length })
+        const usedPositions = pins.map(item => item.position)
+        const nextPosition = [0, 1, 2].find(position => !usedPositions.includes(position))
+        const { error: e } = await supabase.from('profile_pins').insert({ profile_id: user.id, post_id: postId, position: nextPosition })
         if (e) throw e
         setPins(current => [...current, { post_id: postId, position: current.length }])
         setNotice('Post pinned to your profile.')
