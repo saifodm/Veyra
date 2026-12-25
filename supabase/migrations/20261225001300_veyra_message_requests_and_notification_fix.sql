@@ -1,5 +1,21 @@
+-- Ensure the conversation membership helper exists even if migration 012 was not applied.
+create or replace function public.veyra_is_conversation_member(p_conversation_id uuid,p_user_id uuid default auth.uid())
+returns boolean language sql stable security definer set search_path=public
+as $$ select exists(select 1 from public.conversation_members cm where cm.conversation_id=p_conversation_id and cm.user_id=p_user_id); $$;
+revoke all on function public.veyra_is_conversation_member(uuid,uuid) from public;
+grant execute on function public.veyra_is_conversation_member(uuid,uuid) to authenticated;
+drop policy if exists "Members read membership" on public.conversation_members;
+create policy "Members read membership" on public.conversation_members for select to authenticated using(user_id=auth.uid());
+drop policy if exists "Members read conversations" on public.conversations;
+create policy "Members read conversations" on public.conversations for select to authenticated using(public.veyra_is_conversation_member(id));
+drop policy if exists "Members read messages" on public.messages;
+create policy "Members read messages" on public.messages for select to authenticated using(public.veyra_is_conversation_member(conversation_id));
+drop policy if exists "Members send messages as themselves" on public.messages;
+create policy "Members send messages as themselves" on public.messages for insert to authenticated with check(sender_id=auth.uid() and public.veyra_is_conversation_member(conversation_id));
+
 -- Veyra messaging requests, notification actor fallback, and corrected RPC signatures.
-create or replace function public.list_veyra_notifications()
+drop function if exists public.list_veyra_notifications();
+create function public.list_veyra_notifications()
 returns table(id uuid,user_id uuid,actor_id uuid,type text,entity_id uuid,message text,is_read boolean,created_at timestamptz,actor_username text,actor_display_name text,actor_avatar_url text,actor_is_private boolean,viewer_follows_actor boolean,follow_status text)
 language sql stable security definer set search_path=public
 as $$
