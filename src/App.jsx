@@ -3,28 +3,29 @@ import { Search, Bell, Menu, LogOut, UserRound } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import RightRail from './components/RightRail'
 import Home from './pages/Home'
+import StaffDashboard from './pages/StaffDashboard'
 import AuthPage from './components/AuthPage'
 import { useAuth } from './contexts/AuthContext'
 import { isSupabaseConfigured } from './lib/supabase'
 
-const pageNames = { '/explore': 'Explore', '/reels': 'Reels', '/messages': 'Messages', '/notifications': 'Notifications', '/profile': 'Your profile', '/settings': 'Settings', '/create': 'Create a post' }
+const pageNames = { '/staff': 'Staff dashboard', '/explore': 'Explore', '/reels': 'Reels', '/messages': 'Messages', '/notifications': 'Notifications', '/profile': 'Your profile', '/settings': 'Settings', '/create': 'Create a post' }
 function Placeholder({ title }) { return <section className="placeholder"><span className="eyebrow">COMING INTO FOCUS</span><h1>{title}</h1><p>This space is part of the Veyra foundation. We'll build its working features in the next phases.</p></section> }
 
 function SignedInApp() {
   const location = useLocation()
   const navigate = useNavigate()
   const title = pageNames[location.pathname]
-  const { user, signOut } = useAuth()
+  const { user, role, signOut } = useAuth()
   async function handleSignOut() {
     try { await signOut(); navigate('/', { replace: true }) }
     catch (error) { console.error('Sign out failed:', error.message) }
   }
   return <div className="app-shell">
-    <Sidebar/>
+    <Sidebar role={role}/>
     <header className="mobile-header"><button className="icon-button" aria-label="Menu"><Menu/></button><span className="brand-word">veyra</span><button className="icon-button" onClick={handleSignOut} aria-label="Log out"><LogOut size={19}/></button></header>
     <main className="main-area">
       <div className="topbar"><div className="search-box"><Search size={17}/><span>Search people, places and ideas</span></div><div className="account-chip"><span className="account-avatar"><UserRound size={16}/></span><span>{user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Your account'}</span><button className="icon-button account-logout" onClick={handleSignOut} title="Log out" aria-label="Log out"><LogOut size={17}/></button></div><button className="icon-button" aria-label="Notifications"><Bell size={20}/></button></div>
-      <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes><RightRail/></div>
+      <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
     </main>
     <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink></nav>
   </div>
