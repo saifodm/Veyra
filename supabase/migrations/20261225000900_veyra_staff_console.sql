@@ -148,3 +148,20 @@ grant execute on function public.get_veyra_staff_user_posts(uuid) to authenticat
 grant execute on function public.get_veyra_staff_activity() to authenticated;
 grant execute on function public.list_veyra_staff_reports(text) to authenticated;
 grant execute on function public.set_veyra_report_status(uuid,text) to authenticated;
+
+
+create or replace function public.list_veyra_staff_audit()
+returns table(id bigint,action text,created_at timestamptz,actor_username text,target_username text,metadata jsonb)
+language plpgsql stable security definer set search_path=public
+as $$
+begin
+  if not exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin','moderator')) then raise exception 'Staff access required'; end if;
+  return query select a.id,a.action,a.created_at,actor.username,target.username,a.metadata
+  from public.veyra_staff_audit a
+  left join public.profiles actor on actor.id=a.actor_id
+  left join public.profiles target on target.id=a.target_user_id
+  order by a.created_at desc limit 100;
+end;
+$$;
+revoke all on function public.list_veyra_staff_audit() from public;
+grant execute on function public.list_veyra_staff_audit() to authenticated;
