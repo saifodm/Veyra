@@ -42,7 +42,7 @@ export default function StaffDashboard() {
     setLoading(true); setError('')
     const [userResult, countResult] = await Promise.all([
       supabase.rpc('list_veyra_users', { p_search: search.trim(), p_limit: 200 }),
-      supabase.rpc('get_veyra_role_counts()),
+      supabase.rpc('get_veyra_role_counts'),
     ])
     if (userResult.error) setError(userResult.error.message)
     else setUsers(userResult.data || [])
