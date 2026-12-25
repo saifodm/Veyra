@@ -126,3 +126,21 @@ as $$
 $$;
 revoke all on function public.list_veyra_messageable_people(text) from public;
 grant execute on function public.list_veyra_messageable_people(text) to authenticated;
+
+create or replace function public.notify_veyra_follow()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+begin
+ if tg_op='INSERT' then
+  insert into public.veyra_notifications(user_id,actor_id,type,entity_id,message)
+  values(new.followed_id,new.follower_id,'follow',new.follower_id,
+   case when new.status='pending' then 'requested to follow you' else 'started following you' end);
+ elsif old.status is distinct from new.status and new.status='accepted' then
+  insert into public.veyra_notifications(user_id,actor_id,type,entity_id,message)
+  values(new.followed_id,new.follower_id,'follow',new.follower_id,'started following you');
+ end if;
+ return new;
+end;
+$$;
+drop trigger if exists veyra_follow_notification on public.follows;
+create trigger veyra_follow_notification after insert or update of status on public.follows for each row execute function public.notify_veyra_follow();
