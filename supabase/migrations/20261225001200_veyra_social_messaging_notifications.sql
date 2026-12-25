@@ -84,3 +84,17 @@ end;
 $$;
 drop trigger if exists veyra_follow_notification on public.follows;
 create trigger veyra_follow_notification after insert or update of status on public.follows for each row execute function public.notify_veyra_follow();
+
+create or replace function public.list_veyra_messageable_people(p_query text default '')
+returns table(id uuid,username text,display_name text,avatar_url text,is_private boolean)
+language sql stable security definer set search_path=public
+as $$
+ select p.id,p.username,p.display_name,p.avatar_url,p.is_private
+ from public.follows f join public.profiles p on p.id=f.followed_id
+ where f.follower_id=auth.uid() and f.status='accepted' and p.account_status='active'
+ and (not p.is_private or exists(select 1 from public.follows back where back.follower_id=p.id and back.followed_id=auth.uid() and back.status='accepted'))
+ and (coalesce(trim(p_query),'')='' or p.username ilike '%'||trim(p_query)||'%' or coalesce(p.display_name,'') ilike '%'||trim(p_query)||'%')
+ order by coalesce(p.display_name,p.username) limit 40;
+$$;
+revoke all on function public.list_veyra_messageable_people(text) from public;
+grant execute on function public.list_veyra_messageable_people(text) to authenticated;
