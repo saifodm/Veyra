@@ -1,11 +1,13 @@
+import { useEffect, useState } from 'react'
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Search, Bell, Menu, LogOut, UserRound, ChevronDown, Settings, ShieldCheck } from 'lucide-react'
+import { Search, Bell, Menu, LogOut, UserRound, ChevronDown, Settings, ShieldCheck, Hash } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import RightRail from './components/RightRail'
 import Home from './pages/Home'
 import StaffDashboard from './pages/StaffDashboard'
 import Profile from './pages/Profile'
 import AuthPage from './components/AuthPage'
+import QuickChat from './components/QuickChat'
 import { SearchPage, ExplorePage, NotificationsPage, MessagesPage, SettingsPage } from './pages/PlatformPages'
 import { useAuth } from './contexts/AuthContext'
 import { isSupabaseConfigured } from './lib/supabase'
@@ -18,6 +20,10 @@ function SignedInApp() {
   const navigate = useNavigate()
   const title = pageNames[location.pathname]
   const { user, profile, role, signOut } = useAuth()
+  const [searchText,setSearchText]=useState('')
+  const [searchResults,setSearchResults]=useState([])
+  const [searchOpen,setSearchOpen]=useState(false)
+  useEffect(()=>{let active=true;const term=searchText.trim();if(term.length<2){setSearchResults([]);return}const timer=setTimeout(async()=>{const {supabase}=await import('./lib/supabase');const {data}=await supabase.rpc('search_veyra',{p_query:term});if(active)setSearchResults(data||[])},220);return()=>{active=false;clearTimeout(timer)}},[searchText])
   async function handleSignOut() {
     try { await signOut(); navigate('/', { replace: true }) }
     catch (error) { console.error('Sign out failed:', error.message) }
@@ -26,7 +32,7 @@ function SignedInApp() {
     <Sidebar role={role}/>
     <header className="mobile-header"><button className="icon-button" aria-label="Menu"><Menu/></button><span className="brand-word">veyra</span><button className="icon-button" onClick={handleSignOut} aria-label="Log out"><LogOut size={19}/></button></header>
     <main className="main-area">
-      <div className="topbar"><NavLink to="/search" className="search-box"><Search size={17}/><span>Search people, posts and hashtags</span></NavLink><details className="account-menu">
+      <div className="topbar"><div className="top-search-wrap"><div className="search-box"><Search size={17}/><input value={searchText} onFocus={()=>setSearchOpen(true)} onChange={e=>{setSearchText(e.target.value);setSearchOpen(true)}} onKeyDown={e=>{if(e.key==='Escape')setSearchOpen(false)}} placeholder="Search people, posts and hashtags"/></div>{searchOpen&&searchText.trim().length>=2&&<div className="top-search-results">{searchResults.length?searchResults.map(item=><NavLink key={item.result_type+item.id} to={item.result_type==='user'?'/profile/'+item.subtitle.slice(1):item.result_type==='hashtag'?'/explore?tag='+encodeURIComponent(item.title.slice(1)):'/explore'} onClick={()=>{setSearchOpen(false);setSearchText('')}}><span className="top-search-avatar">{item.avatar_url?<img src={item.avatar_url} alt=""/>:item.result_type==='hashtag'?<Hash/>:<Search/>}</span><span><strong>{item.title}</strong><small>{item.result_type}</small></span></NavLink>):<p>No results found</p>}</div>}</div><details className="account-menu">
         <summary className="account-chip" aria-label="Open account menu">
           <span className="account-avatar">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : <UserRound size={16}/>}</span>
           <span className="account-name">{user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Your account'}</span>
@@ -47,7 +53,7 @@ function SignedInApp() {
         </div>
       </details><NavLink className="icon-button" to="/notifications" aria-label="Notifications"><Bell size={20}/></NavLink></div>
       <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="/search" element={<SearchPage/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="/profile" element={<Profile/>}/><Route path="/profile/:username" element={<Profile/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
-    </main>
+    <QuickChat/></main>
     <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink></nav>
   </div>
 }
