@@ -1,8 +1,8 @@
 import { NavLink } from 'react-router-dom'
-import { Home, Compass, Clapperboard, Send, Heart, PlusSquare, UserRound, Settings, Feather } from 'lucide-react'
+import { Home, Compass, TrendingUp, Clapperboard, Send, Heart, PlusSquare, UserRound, Settings, Feather } from 'lucide-react'
 
 const links = [
-  [Home, 'Home', '/'], [Compass, 'Explore', '/explore'], [Clapperboard, 'Reels', '/reels'],
+  [Home, 'Home', '/'], [Compass, 'Explore', '/explore'], [TrendingUp, 'Trending', '/trending'], [Clapperboard, 'Reels', '/reels'],
   [Send, 'Messages', '/messages'], [Heart, 'Notifications', '/notifications'],
   [PlusSquare, 'Create', '/create'], [UserRound, 'Profile', '/profile'],
 ]
