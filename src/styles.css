@@ -185,3 +185,20 @@
 .account-dropdown-header{display:flex;align-items:center;gap:10px}
 .account-dropdown-avatar{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#f1f3ed;color:#758269}
 .account-dropdown-identity{min-width:0;display:grid;gap:5px;flex:1}
+
+
+/* Veyra staff dashboard role-specific controls */
+.staff-overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 25px}
+.staff-overview-card{display:grid;grid-template-columns:36px 1fr;align-items:center;gap:3px 11px;padding:14px;border:1px solid #ecefe8;border-radius:12px;background:#fbfcfa}
+.staff-overview-icon{grid-row:span 2;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:#f0f2ec;color:#69775e}
+.staff-overview-card>div{display:flex;align-items:baseline;gap:8px}.staff-overview-card strong{font:700 15px Manrope,sans-serif;color:#343a30}.staff-overview-card>div span{font-size:10px;color:#71786a}
+.staff-overview-card>small{grid-column:2;font-size:9px;color:#999e93}
+.staff-role-panel{display:flex;align-items:flex-start;gap:13px;padding:16px;margin:0 0 25px;border:1px solid #e9ece4;border-radius:13px;background:#fbfcfa;position:relative}
+.staff-panel-icon{width:37px;height:37px;flex:0 0 37px;display:grid;place-items:center;border-radius:11px;background:#f0f2eb;color:#66745b}
+.staff-role-panel .eyebrow{font-size:8px}.staff-role-panel h2{font:700 14px Manrope,sans-serif;margin:4px 0 5px;color:#30362c}.staff-role-panel p{font-size:10px;line-height:1.6;color:#81877c;margin:0;max-width:620px}
+.staff-exclusive-tag{margin-left:auto;white-space:nowrap;padding:5px 8px;border-radius:6px;background:#f5f0df;color:#8a7136;font-size:8px;font-weight:800}
+.admin-panel .staff-panel-icon{background:#edf1fa;color:#536b9c}.moderator-panel .staff-panel-icon{background:#edf4ed;color:#5d7a5d}
+.staff-directory-toolbar{display:flex;align-items:center;justify-content:space-between;margin:13px 0 10px}.staff-directory-toolbar>span{font-size:9px;color:#969b91}
+.staff-directory-tabs{display:flex;gap:5px}.staff-directory-tabs button{padding:7px 10px;border-radius:7px;color:#858b7f;font-size:9px;font-weight:700}.staff-directory-tabs button.active{background:#eef1e9;color:#47543d}
+.staff-current-role{display:flex;align-items:center;gap:7px}
+@media(max-width:600px){.staff-overview-grid{grid-template-columns:1fr}.staff-role-panel{padding:13px}.staff-exclusive-tag{position:absolute;right:12px;top:12px}.staff-role-panel>div:nth-child(2){padding-right:35px}.staff-directory-toolbar{align-items:flex-start;gap:8px;flex-direction:column}.staff-directory-tabs{width:100%;overflow:auto}.staff-directory-tabs button{white-space:nowrap}.staff-table{min-width:610px}}
