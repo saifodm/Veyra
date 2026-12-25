@@ -314,3 +314,21 @@ end;
 $$;
 drop trigger if exists veyra_follow_notification on public.follows;
 create trigger veyra_follow_notification after insert or update of status on public.follows for each row execute function public.notify_veyra_follow();
+
+
+create or replace function public.get_veyra_staff_user(p_user_id uuid)
+returns table(id uuid,username text,display_name text,role text,created_at timestamptz,avatar_url text,bio text,website text,location text,post_count bigint,follower_count bigint,following_count bigint,is_verified boolean,account_status text)
+language plpgsql stable security definer set search_path=public
+as $$
+begin
+ if not exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin','moderator')) then raise exception 'Staff access required'; end if;
+ return query select p.id,p.username,p.display_name,p.role,p.created_at,p.avatar_url,p.bio,p.website,p.location,
+  (select count(*) from public.posts x where x.author_id=p.id),
+  (select count(*) from public.follows f where f.followed_id=p.id and f.status='accepted'),
+  (select count(*) from public.follows f where f.follower_id=p.id and f.status='accepted'),
+  p.is_verified,p.account_status
+ from public.profiles p where p.id=p_user_id;
+end;
+$$;
+revoke all on function public.get_veyra_staff_user(uuid) from public;
+grant execute on function public.get_veyra_staff_user(uuid) to authenticated;
