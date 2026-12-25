@@ -15,19 +15,31 @@ export function AuthProvider({ children }) {
     }
 
     let mounted = true
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!mounted) return
-      if (error) console.error('Unable to restore session:', error.message)
-      setSession(data?.session ?? null)
-      setLoading(false)
-    })
+    let authEventVersion = 0
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!mounted) return
+      authEventVersion += 1
       setSession(nextSession)
       if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true)
       if (event === 'SIGNED_OUT') setRecoveryMode(false)
+      setLoading(false)
     })
+
+    const initialVersion = authEventVersion
+    supabase.auth.getSession()
+      .then(({ data, error }) => {
+        if (!mounted) return
+        if (error) console.error('Unable to restore session:', error.message)
+        // A late initial lookup must not overwrite a newer auth event.
+        if (authEventVersion === initialVersion) setSession(data?.session ?? null)
+        setLoading(false)
+      })
+      .catch((error) => {
+        if (!mounted) return
+        console.error('Unable to restore session:', error?.message || error)
+        setLoading(false)
+      })
 
     return () => {
       mounted = false
@@ -43,17 +55,17 @@ export function AuthProvider({ children }) {
     async signUp({ email, password, username, displayName }) {
       if (!supabase) throw new Error('Supabase is not configured. Check your .env file.')
       return supabase.auth.signUp({
-        email,
+        email: email.trim(),
         password,
         options: {
           emailRedirectTo: window.location.origin,
-          data: { username, display_name: displayName },
+          data: { username: username.trim().toLowerCase(), display_name: displayName.trim() },
         },
       })
     },
     async signIn({ email, password }) {
       if (!supabase) throw new Error('Supabase is not configured. Check your .env file.')
-      return supabase.auth.signInWithPassword({ email, password })
+      return supabase.auth.signInWithPassword({ email: email.trim(), password })
     },
     async signOut() {
       if (!supabase) return
@@ -62,7 +74,7 @@ export function AuthProvider({ children }) {
     },
     async resetPassword(email) {
       if (!supabase) throw new Error('Supabase is not configured. Check your .env file.')
-      return supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+      return supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin })
     },
     async updatePassword(password) {
       if (!supabase) throw new Error('Supabase is not configured. Check your .env file.')
