@@ -97,3 +97,16 @@ end;
 $$;
 revoke all on function public.respond_veyra_message_request(uuid,boolean) from public;
 grant execute on function public.respond_veyra_message_request(uuid,boolean) to authenticated;
+
+create or replace function public.list_veyra_messageable_people(p_query text default '')
+returns table(id uuid,username text,display_name text,avatar_url text,is_private boolean)
+language sql stable security definer set search_path=public
+as $$
+ select p.id,p.username,p.display_name,p.avatar_url,p.is_private
+ from public.profiles p
+ where p.id<>auth.uid() and p.account_status='active'
+ and (coalesce(trim(p_query),'')='' or p.username ilike '%'||trim(p_query)||'%' or coalesce(p.display_name,'') ilike '%'||trim(p_query)||'%')
+ order by coalesce(p.display_name,p.username) limit 30;
+$$;
+revoke all on function public.list_veyra_messageable_people(text) from public;
+grant execute on function public.list_veyra_messageable_people(text) to authenticated;
