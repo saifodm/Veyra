@@ -107,7 +107,7 @@ begin
  if char_length(term)<2 then return; end if;
  return query
   select 'user'::text,p.id,coalesce(nullif(p.display_name,''),p.username),('@'||p.username),p.avatar_url,p.created_at
-  from public.profiles p where p.account_status='active' and (p.username ilike '%'||term||'%' or p.display_name ilike '%'||term||'%')
+  from public.profiles p where p.account_status='active' and (not p.is_private or p.id=auth.uid() or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=p.id and f.status='accepted')) and (p.username ilike '%'||term||'%' or p.display_name ilike '%'||term||'%')
   order by p.username limit 20;
  return query
   select 'post'::text,po.id,left(po.caption,100),p.username,p.avatar_url,po.created_at
@@ -148,7 +148,7 @@ as $$
 declare actor_role text;
 begin
  select role into actor_role from public.profiles where id=auth.uid();
- if actor_role not in ('owner','admin') then raise exception 'Owner or Admin access required'; end if;
+ if coalesce(actor_role,'') not in ('owner','admin') then raise exception 'Owner or Admin access required'; end if;
  update public.profiles set is_verified=p_verified,updated_at=now() where id=p_user_id and role<>'owner';
  if not found then raise exception 'Account not found or protected'; end if;
  insert into public.veyra_staff_audit(actor_id,action,target_user_id,metadata)
@@ -163,7 +163,7 @@ declare actor_role text; target_role text;
 begin
  select role into actor_role from public.profiles where id=auth.uid();
  select role into target_role from public.profiles where id=p_user_id for update;
- if actor_role not in ('owner','admin','moderator') then raise exception 'Staff access required'; end if;
+ if coalesce(actor_role,'') not in ('owner','admin','moderator') then raise exception 'Staff access required'; end if;
  if target_role is null or target_role='owner' then raise exception 'Account not found or protected'; end if;
  if actor_role='moderator' and p_status not in ('active','restricted') then raise exception 'Moderators cannot suspend accounts'; end if;
  if actor_role='admin' and target_role='admin' then raise exception 'Only Owner can manage Admin accounts'; end if;
