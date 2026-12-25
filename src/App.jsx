@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation, useNavigate } from 'react-router-dom'
+import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Search, Bell, Menu, LogOut, UserRound } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import RightRail from './components/RightRail'
@@ -26,7 +26,7 @@ function SignedInApp() {
       <div className="topbar"><div className="search-box"><Search size={17}/><span>Search people, places and ideas</span></div><div className="account-chip"><span className="account-avatar"><UserRound size={16}/></span><span>{user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Your account'}</span><button className="icon-button account-logout" onClick={handleSignOut} title="Log out" aria-label="Log out"><LogOut size={17}/></button></div><button className="icon-button" aria-label="Notifications"><Bell size={20}/></button></div>
       <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes><RightRail/></div>
     </main>
-    <nav className="mobile-nav"><a href="/">Home</a><a href="/explore">Explore</a><a href="/create">Create</a><a href="/messages">Inbox</a><a href="/profile">Profile</a></nav>
+    <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink></nav>
   </div>
 }
 
