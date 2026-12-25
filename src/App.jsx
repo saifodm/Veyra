@@ -6,10 +6,11 @@ import Home from './pages/Home'
 import StaffDashboard from './pages/StaffDashboard'
 import Profile from './pages/Profile'
 import AuthPage from './components/AuthPage'
+import { SearchPage, ExplorePage, NotificationsPage, MessagesPage, SettingsPage } from './pages/PlatformPages'
 import { useAuth } from './contexts/AuthContext'
 import { isSupabaseConfigured } from './lib/supabase'
 
-const pageNames = { '/staff': 'Staff dashboard', '/explore': 'Explore', '/reels': 'Reels', '/messages': 'Messages', '/notifications': 'Notifications', '/profile': 'Your profile', '/settings': 'Settings', '/create': 'Create a post' }
+const pageNames = { '/staff': 'Staff dashboard', '/search': 'Search', '/explore': 'Explore', '/reels': 'Reels', '/messages': 'Messages', '/notifications': 'Notifications', '/profile': 'Your profile', '/settings': 'Settings', '/create': 'Create a post' }
 function Placeholder({ title }) { return <section className="placeholder"><span className="eyebrow">COMING INTO FOCUS</span><h1>{title}</h1><p>This space is part of the Veyra foundation. We'll build its working features in the next phases.</p></section> }
 
 function SignedInApp() {
@@ -25,7 +26,7 @@ function SignedInApp() {
     <Sidebar role={role}/>
     <header className="mobile-header"><button className="icon-button" aria-label="Menu"><Menu/></button><span className="brand-word">veyra</span><button className="icon-button" onClick={handleSignOut} aria-label="Log out"><LogOut size={19}/></button></header>
     <main className="main-area">
-      <div className="topbar"><div className="search-box"><Search size={17}/><span>Search people, places and ideas</span></div><details className="account-menu">
+      <div className="topbar"><NavLink to="/search" className="search-box"><Search size={17}/><span>Search people, posts and hashtags</span></NavLink><details className="account-menu">
         <summary className="account-chip" aria-label="Open account menu">
           <span className="account-avatar">{profile?.avatar_url ? <img src={profile.avatar_url} alt="" /> : <UserRound size={16}/>}</span>
           <span className="account-name">{user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Your account'}</span>
@@ -44,8 +45,8 @@ function SignedInApp() {
           <div className="account-dropdown-divider"/>
           <button className="account-dropdown-link account-dropdown-logout" onClick={handleSignOut}><LogOut size={16}/> Log Out</button>
         </div>
-      </details><button className="icon-button" aria-label="Notifications"><Bell size={20}/></button></div>
-      <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="/profile" element={<Profile/>}/><Route path="/profile/:username" element={<Profile/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
+      </details><NavLink className="icon-button" to="/notifications" aria-label="Notifications"><Bell size={20}/></NavLink></div>
+      <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="/search" element={<SearchPage/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="/profile" element={<Profile/>}/><Route path="/profile/:username" element={<Profile/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
     </main>
     <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink></nav>
   </div>
