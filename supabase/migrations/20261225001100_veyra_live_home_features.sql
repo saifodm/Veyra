@@ -111,3 +111,15 @@ begin
  order by p.created_at desc limit 60;
 end;
 $$;
+
+create or replace function public.ensure_veyra_user_preferences()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+begin
+ insert into public.veyra_user_preferences(user_id) values(new.id) on conflict(user_id) do nothing;
+ return new;
+end;
+$$;
+drop trigger if exists ensure_veyra_user_preferences_after_profile on public.profiles;
+create trigger ensure_veyra_user_preferences_after_profile after insert on public.profiles
+for each row execute function public.ensure_veyra_user_preferences();
