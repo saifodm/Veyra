@@ -1,0 +1,77 @@
+-- Veyra live homepage, presence, quick chat and private location sharing.
+create table if not exists public.veyra_user_preferences(
+ user_id uuid primary key references public.profiles(id) on delete cascade,
+ show_online boolean not null default true,
+ sound_enabled boolean not null default true,
+ sound_name text not null default 'soft',
+ home_layout jsonb not null default '{"trending":true,"suggestions":true,"activity":true}'::jsonb,
+ updated_at timestamptz not null default now()
+);
+alter table public.veyra_user_preferences enable row level security;
+drop policy if exists "Users manage own Veyra preferences" on public.veyra_user_preferences;
+create policy "Users manage own Veyra preferences" on public.veyra_user_preferences for all to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+
+create table if not exists public.veyra_presence(
+ user_id uuid primary key references public.profiles(id) on delete cascade,
+ is_online boolean not null default false,
+ is_typing_in uuid,
+ last_seen timestamptz not null default now(),
+ updated_at timestamptz not null default now()
+);
+alter table public.veyra_presence enable row level security;
+drop policy if exists "Presence visible to signed in users" on public.veyra_presence;
+create policy "Presence visible to signed in users" on public.veyra_presence for select to authenticated using(
+ user_id=auth.uid()
+ or (exists(select 1 from public.veyra_user_preferences pref where pref.user_id=veyra_presence.user_id and pref.show_online=true)
+     and (not exists(select 1 from public.profiles p where p.id=veyra_presence.user_id and p.is_private)
+       or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=veyra_presence.user_id and f.status='accepted')))
+);
+drop policy if exists "Users update own presence" on public.veyra_presence;
+create policy "Users update own presence" on public.veyra_presence for all to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+
+create table if not exists public.veyra_location_shares(
+ id uuid primary key default gen_random_uuid(),
+ owner_id uuid not null references public.profiles(id) on delete cascade,
+ recipient_id uuid not null references public.profiles(id) on delete cascade,
+ latitude double precision not null check(latitude between -90 and 90),
+ longitude double precision not null check(longitude between -180 and 180),
+ expires_at timestamptz not null,
+ created_at timestamptz not null default now(),
+ check(owner_id<>recipient_id)
+);
+alter table public.veyra_location_shares enable row level security;
+drop policy if exists "Location share visible to sender and recipient" on public.veyra_location_shares;
+create policy "Location share visible to sender and recipient" on public.veyra_location_shares for select to authenticated using((owner_id=auth.uid() or recipient_id=auth.uid()) and expires_at>now());
+drop policy if exists "Users create own location shares" on public.veyra_location_shares;
+create policy "Users create own location shares" on public.veyra_location_shares for insert to authenticated with check(owner_id=auth.uid() and expires_at>now() and expires_at<=now()+interval '24 hours');
+drop policy if exists "Users stop own location shares" on public.veyra_location_shares;
+create policy "Users stop own location shares" on public.veyra_location_shares for delete to authenticated using(owner_id=auth.uid());
+
+create or replace function public.set_veyra_presence(p_online boolean,p_typing_in uuid default null)
+returns void language plpgsql security definer set search_path=public
+as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if p_typing_in is not null and not exists(select 1 from public.conversation_members where conversation_id=p_typing_in and user_id=auth.uid()) then raise exception 'Conversation access required'; end if;
+ insert into public.veyra_presence(user_id,is_online,is_typing_in,last_seen,updated_at)
+ values(auth.uid(),p_online,p_typing_in,now(),now())
+ on conflict(user_id) do update set is_online=excluded.is_online,is_typing_in=excluded.is_typing_in,last_seen=case when excluded.is_online then now() else veyra_presence.last_seen end,updated_at=now();
+end;
+$$;
+create or replace function public.get_veyra_trending_now()
+returns table(tag text,usage_count bigint,creator_count bigint)
+language sql stable security definer set search_path=public
+as $$
+ select h.tag,h.usage_count,count(distinct po.author_id)
+ from public.veyra_hashtags h
+ left join public.veyra_post_hashtags ph on ph.hashtag_id=h.id
+ left join public.posts po on po.id=ph.post_id and po.is_removed=false and po.visibility='public'
+ where h.usage_count>0 group by h.id order by h.usage_count desc,h.updated_at desc limit 12;
+$$;
+revoke all on function public.set_veyra_presence(boolean,uuid) from public;
+revoke all on function public.get_veyra_trending_now() from public;
+grant execute on function public.set_veyra_presence(boolean,uuid) to authenticated;
+grant execute on function public.get_veyra_trending_now() to authenticated;
+
+insert into public.veyra_user_preferences(user_id)
+select id from public.profiles on conflict(user_id) do nothing;
