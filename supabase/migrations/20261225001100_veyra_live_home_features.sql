@@ -95,3 +95,19 @@ create policy "Chat members read conversation media" on storage.objects for sele
 
 drop policy if exists "Users update own active location shares" on public.veyra_location_shares;
 create policy "Users update own active location shares" on public.veyra_location_shares for update to authenticated using(owner_id=auth.uid() and expires_at>now()) with check(owner_id=auth.uid() and expires_at>now());
+
+-- Resolve PL/pgSQL output-column ambiguity in Explore media selection.
+create or replace function public.get_veyra_explore()
+returns table(post_id uuid,caption text,created_at timestamptz,author_id uuid,username text,display_name text,avatar_url text,media_path text,media_type text)
+language plpgsql stable security definer set search_path=public
+as $$
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ return query
+ select p.id,p.caption,p.created_at,p.author_id,pr.username,pr.display_name,pr.avatar_url,pm.storage_path,pm.media_type
+ from public.posts p join public.profiles pr on pr.id=p.author_id
+ left join lateral(select post_media.storage_path,post_media.media_type from public.post_media where post_media.post_id=p.id order by post_media.position limit 1) pm on true
+ where p.visibility='public' and p.is_removed=false and pr.is_private=false and pr.account_status='active'
+ order by p.created_at desc limit 60;
+end;
+$$;
