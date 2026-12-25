@@ -5,9 +5,9 @@ alter table public.profiles
   add column if not exists banner_url text;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('profile-media', 'profile-media', true, 5242880, array['image/jpeg','image/png','image/webp','image/gif'])
+values ('profile-media', 'profile-media', true, 5242880, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do update set public = true, file_size_limit = 5242880,
-  allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif'];
+  allowed_mime_types = array['image/jpeg','image/png','image/webp'];
 
 drop policy if exists "Profile images are publicly readable" on storage.objects;
 create policy "Profile images are publicly readable"
