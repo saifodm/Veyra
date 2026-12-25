@@ -256,7 +256,7 @@ begin
     end if;
   end if;
 end;
-$;
+$$;
 
 revoke all on function public.respond_to_follow_request(uuid, boolean) from public;
 grant execute on function public.respond_to_follow_request(uuid, boolean) to authenticated;
