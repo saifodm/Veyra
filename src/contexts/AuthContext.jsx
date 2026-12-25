@@ -7,6 +7,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
   const [recoveryMode, setRecoveryMode] = useState(false)
+  const [profile, setProfile] = useState(null)
 
   useEffect(() => {
     if (!supabase) {
@@ -21,6 +22,7 @@ export function AuthProvider({ children }) {
       if (!mounted) return
       authEventVersion += 1
       setSession(nextSession)
+      if (!nextSession?.user) setProfile(null)
       if (event === 'PASSWORD_RECOVERY') setRecoveryMode(true)
       if (event === 'SIGNED_OUT') setRecoveryMode(false)
       setLoading(false)
@@ -47,9 +49,24 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  useEffect(() => {
+    let active = true
+    async function loadProfile() {
+      if (!session?.user || !supabase) { setProfile(null); return }
+      const { data, error } = await supabase.from('profiles').select('id, username, display_name, avatar_url, role').eq('id', session.user.id).maybeSingle()
+      if (!active) return
+      if (error) { console.error('Unable to load account profile:', error.message); setProfile(null); return }
+      setProfile(data ?? null)
+    }
+    loadProfile()
+    return () => { active = false }
+  }, [session?.user?.id])
+
   const value = useMemo(() => ({
     session,
     user: session?.user ?? null,
+    profile,
+    role: profile?.role ?? 'user',
     loading,
     recoveryMode,
     async signUp({ email, password, username, displayName }) {
@@ -82,7 +99,7 @@ export function AuthProvider({ children }) {
       if (!result.error) setRecoveryMode(false)
       return result
     },
-  }), [session, loading, recoveryMode])
+  }), [session, loading, recoveryMode, profile])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
