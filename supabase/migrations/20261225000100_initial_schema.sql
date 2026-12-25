@@ -33,7 +33,7 @@ create table if not exists public.post_media (
 create table if not exists public.follows (
   follower_id uuid not null references public.profiles(id) on delete cascade,
   followed_id uuid not null references public.profiles(id) on delete cascade,
-  status text not null default 'accepted' check (status in ('pending','accepted')),
+  status text not null default 'pending' check (status in ('pending','accepted')),
   created_at timestamptz not null default now(),
   primary key (follower_id, followed_id),
   check (follower_id <> followed_id)
@@ -101,12 +101,46 @@ alter table public.conversation_members enable row level security;
 alter table public.messages enable row level security;
 
 -- Profiles: public profile discovery; owners can update their own profile.
-create policy "Profiles are readable" on public.profiles for select using (true);
+create policy "Profiles are readable according to privacy" on public.profiles for select using (
+  id = auth.uid()
+  or not is_private
+  or exists (
+    select 1 from public.follows f
+    where f.follower_id = auth.uid() and f.followed_id = profiles.id and f.status = 'accepted'
+  )
+);
 create policy "Users create own profile" on public.profiles for insert with check (auth.uid() = id);
 create policy "Users update own profile" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
 
 -- Initial posts are readable when public; author manages their own posts.
-create policy "Public posts readable" on public.posts for select using (visibility = 'public' or author_id = auth.uid());
+create policy "Posts respect account and post visibility" on public.posts for select using (
+  author_id = auth.uid()
+  or (
+    visibility = 'public'
+    and exists (
+      select 1 from public.profiles owner_profile
+      where owner_profile.id = posts.author_id
+        and (
+          not owner_profile.is_private
+          or exists (
+            select 1 from public.follows f
+            where f.follower_id = auth.uid()
+              and f.followed_id = posts.author_id
+              and f.status = 'accepted'
+          )
+        )
+    )
+  )
+  or (
+    visibility = 'followers'
+    and exists (
+      select 1 from public.follows f
+      where f.follower_id = auth.uid()
+        and f.followed_id = posts.author_id
+        and f.status = 'accepted'
+    )
+  )
+);
 create policy "Authors create posts" on public.posts for insert with check (author_id = auth.uid());
 create policy "Authors update posts" on public.posts for update using (author_id = auth.uid()) with check (author_id = auth.uid());
 create policy "Authors delete posts" on public.posts for delete using (author_id = auth.uid());
@@ -121,7 +155,16 @@ create policy "Authors manage post media" on public.post_media for all using (
 );
 
 create policy "Follows readable by involved users" on public.follows for select using (auth.uid() = follower_id or auth.uid() = followed_id);
-create policy "Users follow as themselves" on public.follows for insert with check (auth.uid() = follower_id);
+create policy "Users request or follow public accounts" on public.follows for insert with check (
+  auth.uid() = follower_id
+  and (
+    status = 'pending'
+    or (
+      status = 'accepted'
+      and exists (select 1 from public.profiles p where p.id = followed_id and not p.is_private)
+    )
+  )
+);
 create policy "Users remove own follows" on public.follows for delete using (auth.uid() = follower_id or auth.uid() = followed_id);
 
 create policy "Likes readable" on public.likes for select using (true);
@@ -134,7 +177,25 @@ create policy "Comments readable with public post" on public.comments for select
 create policy "Users create own comments" on public.comments for insert with check (auth.uid() = author_id);
 create policy "Users delete own comments" on public.comments for delete using (auth.uid() = author_id);
 
-create policy "Active stories readable" on public.stories for select using (expires_at > now());
+create policy "Active stories respect account privacy" on public.stories for select using (
+  expires_at > now()
+  and (
+    author_id = auth.uid()
+    or exists (
+      select 1 from public.profiles p
+      where p.id = stories.author_id
+        and (
+          not p.is_private
+          or exists (
+            select 1 from public.follows f
+            where f.follower_id = auth.uid()
+              and f.followed_id = stories.author_id
+              and f.status = 'accepted'
+          )
+        )
+    )
+  )
+);
 create policy "Users create own stories" on public.stories for insert with check (auth.uid() = author_id);
 create policy "Users delete own stories" on public.stories for delete using (auth.uid() = author_id);
 
@@ -145,7 +206,7 @@ create policy "Members read conversations" on public.conversations for select us
 create policy "Members read membership" on public.conversation_members for select using (
   exists (select 1 from public.conversation_members cm where cm.conversation_id = conversation_id and cm.user_id = auth.uid())
 );
-create policy "Users join as themselves" on public.conversation_members for insert with check (auth.uid() = user_id);
+-- Membership creation is disabled until a server-validated invitation flow is implemented.
 create policy "Members read messages" on public.messages for select using (
   exists (select 1 from public.conversation_members cm where cm.conversation_id = conversation_id and cm.user_id = auth.uid())
 );
