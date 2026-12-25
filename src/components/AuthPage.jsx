@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Feather, LockKeyhole, Mail, ShieldCheck, Sparkles, UserRound } from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -21,6 +21,10 @@ export default function AuthPage() {
     setError('')
     setNotice('')
   }
+
+  useEffect(() => {
+    if (recoveryMode) switchMode('update')
+  }, [recoveryMode])
 
   async function submit(event) {
     event.preventDefault()
