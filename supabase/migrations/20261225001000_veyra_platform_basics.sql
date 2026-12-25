@@ -332,3 +332,18 @@ end;
 $$;
 revoke all on function public.get_veyra_staff_user(uuid) from public;
 grant execute on function public.get_veyra_staff_user(uuid) to authenticated;
+
+
+create or replace function public.notify_veyra_staff_report()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+begin
+ insert into public.veyra_notifications(user_id,actor_id,type,entity_id,message)
+ select id,new.reporter_id,'report',new.id,'A new report needs review'
+ from public.profiles where role in ('owner','admin','moderator');
+ return new;
+end;
+$$;
+drop trigger if exists veyra_staff_report_notification on public.veyra_reports;
+create trigger veyra_staff_report_notification after insert on public.veyra_reports
+for each row execute function public.notify_veyra_staff_report();
