@@ -123,3 +123,28 @@ $$;
 drop trigger if exists ensure_veyra_user_preferences_after_profile on public.profiles;
 create trigger ensure_veyra_user_preferences_after_profile after insert on public.profiles
 for each row execute function public.ensure_veyra_user_preferences();
+
+create or replace function public.get_veyra_trending_posts()
+returns table(post_id uuid,caption text,username text,likes_count bigint)
+language sql stable security definer set search_path=public
+as $$
+ select po.id,po.caption,pr.username,count(l.user_id) as likes_count
+ from public.posts po join public.profiles pr on pr.id=po.author_id
+ left join public.likes l on l.post_id=po.id
+ where po.visibility='public' and po.is_removed=false and pr.is_private=false and pr.account_status='active'
+ group by po.id,po.caption,pr.username order by count(l.user_id) desc,po.created_at desc limit 8;
+$$;
+create or replace function public.get_veyra_trending_creators()
+returns table(user_id uuid,username text,display_name text,avatar_url text,follower_count bigint)
+language sql stable security definer set search_path=public
+as $$
+ select pr.id,pr.username,pr.display_name,pr.avatar_url,count(f.follower_id) as follower_count
+ from public.profiles pr left join public.follows f on f.followed_id=pr.id and f.status='accepted'
+ where pr.account_status='active' and pr.is_private=false
+ group by pr.id,pr.username,pr.display_name,pr.avatar_url
+ order by count(f.follower_id) desc limit 8;
+$$;
+revoke all on function public.get_veyra_trending_posts() from public;
+revoke all on function public.get_veyra_trending_creators() from public;
+grant execute on function public.get_veyra_trending_posts() to authenticated;
+grant execute on function public.get_veyra_trending_creators() to authenticated;
