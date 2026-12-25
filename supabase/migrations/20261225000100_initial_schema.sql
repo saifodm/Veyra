@@ -167,14 +167,22 @@ create policy "Users request or follow public accounts" on public.follows for in
 );
 create policy "Users remove own follows" on public.follows for delete using (auth.uid() = follower_id or auth.uid() = followed_id);
 
-create policy "Likes readable" on public.likes for select using (true);
-create policy "Users like as themselves" on public.likes for insert with check (auth.uid() = user_id);
+create policy "Likes readable with visible post" on public.likes for select using (
+  exists (select 1 from public.posts p where p.id = post_id)
+);
+create policy "Users like visible posts" on public.likes for insert with check (
+  auth.uid() = user_id
+  and exists (select 1 from public.posts p where p.id = post_id)
+);
 create policy "Users remove own likes" on public.likes for delete using (auth.uid() = user_id);
 
 create policy "Comments readable with visible post" on public.comments for select using (
   exists (select 1 from public.posts p where p.id = post_id)
 );
-create policy "Users create own comments" on public.comments for insert with check (auth.uid() = author_id);
+create policy "Users comment on visible posts" on public.comments for insert with check (
+  auth.uid() = author_id
+  and exists (select 1 from public.posts p where p.id = post_id)
+);
 create policy "Users delete own comments" on public.comments for delete using (auth.uid() = author_id);
 
 create policy "Active stories respect account privacy" on public.stories for select using (
@@ -215,6 +223,43 @@ create policy "Members send messages as themselves" on public.messages for inser
     select 1 from public.conversation_members cm where cm.conversation_id = conversation_id and cm.user_id = auth.uid()
   )
 );
+
+
+-- Private-account follow requests can only be accepted or declined by the account owner.
+create or replace function public.respond_to_follow_request(p_follower_id uuid, p_accept boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if p_accept then
+    update public.follows
+      set status = 'accepted'
+      where follower_id = p_follower_id
+        and followed_id = auth.uid()
+        and status = 'pending';
+    if not found then
+      raise exception 'Pending follow request not found';
+    end if;
+  else
+    delete from public.follows
+      where follower_id = p_follower_id
+        and followed_id = auth.uid()
+        and status = 'pending';
+    if not found then
+      raise exception 'Pending follow request not found';
+    end if;
+  end if;
+end;
+$;
+
+revoke all on function public.respond_to_follow_request(uuid, boolean) from public;
+grant execute on function public.respond_to_follow_request(uuid, boolean) to authenticated;
 
 -- Create a profile row whenever a new auth user registers.
 create or replace function public.handle_new_user()
