@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Search, Bell, Menu, LogOut, UserRound, ChevronDown, Settings, ShieldCheck, Hash } from 'lucide-react'
+import { Search, Menu, LogOut, UserRound, ChevronDown, Settings, ShieldCheck, Hash } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import RightRail from './components/RightRail'
 import Home from './pages/Home'
@@ -8,11 +8,11 @@ import StaffDashboard from './pages/StaffDashboard'
 import Profile from './pages/Profile'
 import AuthPage from './components/AuthPage'
 import QuickChat from './components/QuickChat'
-import { SearchPage, ExplorePage, NotificationsPage, MessagesPage, SettingsPage } from './pages/PlatformPages'
+import { SearchPage, ExplorePage, NotificationsPage, MessagesPage, SettingsPage, TrendingPage } from './pages/PlatformPages'
 import { useAuth } from './contexts/AuthContext'
 import { isSupabaseConfigured } from './lib/supabase'
 
-const pageNames = { '/staff': 'Staff dashboard', '/search': 'Search', '/explore': 'Explore', '/reels': 'Reels', '/messages': 'Messages', '/notifications': 'Notifications', '/profile': 'Your profile', '/settings': 'Settings', '/create': 'Create a post' }
+const pageNames = { '/staff': 'Staff dashboard', '/search': 'Search', '/explore': 'Explore', '/trending': 'Trending', '/reels': 'Reels', '/messages': 'Messages', '/notifications': 'Notifications', '/profile': 'Your profile', '/settings': 'Settings', '/create': 'Create a post' }
 function Placeholder({ title }) { return <section className="placeholder"><span className="eyebrow">COMING INTO FOCUS</span><h1>{title}</h1><p>This space is part of the Veyra foundation. We'll build its working features in the next phases.</p></section> }
 
 function SignedInApp() {
@@ -51,8 +51,8 @@ function SignedInApp() {
           <div className="account-dropdown-divider"/>
           <button className="account-dropdown-link account-dropdown-logout" onClick={handleSignOut}><LogOut size={16}/> Log Out</button>
         </div>
-      </details><NavLink className="icon-button" to="/notifications" aria-label="Notifications"><Bell size={20}/></NavLink></div>
-      <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="/search" element={<SearchPage/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="/profile" element={<Profile/>}/><Route path="/profile/:username" element={<Profile/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
+      </details></div>
+      <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="/search" element={<SearchPage/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/trending" element={<TrendingPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="/profile" element={<Profile/>}/><Route path="/profile/:username" element={<Profile/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
     <QuickChat/></main>
     <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink></nav>
   </div>
