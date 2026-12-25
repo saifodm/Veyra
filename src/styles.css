@@ -107,3 +107,25 @@
 @media(max-width:520px){.staff-page{padding-top:18px}.staff-heading{flex-direction:column}.staff-stats{gap:9px}.staff-stat{padding:13px}.staff-stat strong{font-size:22px}.staff-section-head{align-items:flex-start}.staff-search{margin-bottom:12px}.staff-table th,.staff-table td{padding:11px 10px}}
 
 .account-role-badge{display:inline-flex;align-items:center;padding:4px 7px;border-radius:6px;background:#f2f3ef;color:#62675e;font-size:8px;font-weight:800;text-transform:capitalize}.account-role-badge.role-owner{background:#f5f0df;color:#8a7136}.account-role-badge.role-admin{background:#edf1fa;color:#536b9c}.account-role-badge.role-moderator{background:#edf4ed;color:#5d7a5d}.account-role-badge.role-subscribed_member{background:#f4eff9;color:#80659b}
+
+
+/* Top-right account dropdown */
+.account-menu{position:relative;display:block}
+.account-menu>.account-chip{list-style:none;cursor:pointer;user-select:none;gap:9px;min-width:0}
+.account-menu>.account-chip::-webkit-details-marker{display:none}
+.account-name{max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-chevron{color:#969b90;transition:transform .18s ease;flex-shrink:0}
+.account-menu[open] .account-chevron{transform:rotate(180deg)}
+.account-dropdown{position:absolute;z-index:30;top:calc(100% + 10px);right:0;width:235px;padding:7px;background:#fff;border:1px solid #eceee8;border-radius:13px;box-shadow:0 14px 40px rgba(30,35,25,.12);animation:account-menu-in .14s ease-out}
+@keyframes account-menu-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.account-dropdown-header{display:grid;gap:5px;padding:11px 11px 13px}
+.account-dropdown-header strong{font-size:12px;color:#292d25;overflow:hidden;text-overflow:ellipsis}
+.account-dropdown-header small{font-size:10px;color:#92978c;overflow:hidden;text-overflow:ellipsis}
+.account-dropdown-link{width:100%;min-height:39px;display:flex;align-items:center;gap:10px;padding:0 11px;border-radius:8px;color:#555b50;text-decoration:none;text-align:left;font-size:11px;font-weight:600;background:transparent}
+.account-dropdown-link svg{color:#899181}
+.account-dropdown-link:hover{background:#f5f6f2;color:#22271f}
+.account-dropdown-divider{height:1px;background:#eff0ec;margin:6px 4px}
+.account-dropdown-logout{color:#a34c49}
+.account-dropdown-logout svg{color:#a34c49}
+.account-dropdown-logout:hover{background:#fff4f2;color:#963e3b}
+@media(max-width:700px){.account-menu{display:none}}
