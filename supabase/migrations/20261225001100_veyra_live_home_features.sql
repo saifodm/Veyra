@@ -92,3 +92,6 @@ create policy "Chat members read conversation media" on storage.objects for sele
   select 1 from public.conversation_members cm where cm.conversation_id=(storage.foldername(name))[1]::uuid and cm.user_id=auth.uid()
  )
 );
+
+drop policy if exists "Users update own active location shares" on public.veyra_location_shares;
+create policy "Users update own active location shares" on public.veyra_location_shares for update to authenticated using(owner_id=auth.uid() and expires_at>now()) with check(owner_id=auth.uid() and expires_at>now());
