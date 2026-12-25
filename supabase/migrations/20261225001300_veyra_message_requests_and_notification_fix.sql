@@ -32,7 +32,7 @@ grant execute on function public.list_veyra_notifications() to authenticated;
 
 create or replace function public.start_veyra_conversation(p_other_user_id uuid)
 returns uuid language plpgsql security definer set search_path=public
-as $
+as $$
 declare new_conversation uuid; target_private boolean; viewer_follows boolean; target_follows boolean;
 begin
  if auth.uid() is null or p_other_user_id=auth.uid() then raise exception 'Choose another account'; end if;
