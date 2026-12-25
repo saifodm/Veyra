@@ -24,10 +24,10 @@ function SignedInApp() {
     <Sidebar role={role}/>
     <header className="mobile-header"><button className="icon-button" aria-label="Menu"><Menu/></button><span className="brand-word">veyra</span><button className="icon-button" onClick={handleSignOut} aria-label="Log out"><LogOut size={19}/></button></header>
     <main className="main-area">
-      <div className="topbar"><div className="search-box"><Search size={17}/><span>Search people, places and ideas</span></div><div className="account-chip"><span className="account-avatar"><UserRound size={16}/></span><span>{user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Your account'}</span><button className="icon-button account-logout" onClick={handleSignOut} title="Log out" aria-label="Log out"><LogOut size={17}/></button></div><button className="icon-button" aria-label="Notifications"><Bell size={20}/></button></div>
+      <div className="topbar"><div className="search-box"><Search size={17}/><span>Search people, places and ideas</span></div><div className="account-chip"><span className="account-avatar"><UserRound size={16}/></span><span>{user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Your account'}</span>{role !== 'user' && <span className={`account-role-badge role-${role}`}>{role === 'subscribed_member' ? 'Subscribed' : role}</span>}<button className="icon-button account-logout" onClick={handleSignOut} title="Log out" aria-label="Log out"><LogOut size={17}/></button></div><button className="icon-button" aria-label="Notifications"><Bell size={20}/></button></div>
       <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
     </main>
-    <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink></nav>
+    <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink>{(role === 'owner' || role === 'admin' || role === 'moderator') && <NavLink to="/staff">Staff</NavLink>}</nav>
   </div>
 }
 
