@@ -146,7 +146,7 @@ create policy "Authors update posts" on public.posts for update using (author_id
 create policy "Authors delete posts" on public.posts for delete using (author_id = auth.uid());
 
 create policy "Post media readable with post" on public.post_media for select using (
-  exists (select 1 from public.posts p where p.id = post_id and (p.visibility = 'public' or p.author_id = auth.uid()))
+  exists (select 1 from public.posts p where p.id = post_id)
 );
 create policy "Authors manage post media" on public.post_media for all using (
   exists (select 1 from public.posts p where p.id = post_id and p.author_id = auth.uid())
@@ -171,8 +171,8 @@ create policy "Likes readable" on public.likes for select using (true);
 create policy "Users like as themselves" on public.likes for insert with check (auth.uid() = user_id);
 create policy "Users remove own likes" on public.likes for delete using (auth.uid() = user_id);
 
-create policy "Comments readable with public post" on public.comments for select using (
-  exists (select 1 from public.posts p where p.id = post_id and (p.visibility = 'public' or p.author_id = auth.uid()))
+create policy "Comments readable with visible post" on public.comments for select using (
+  exists (select 1 from public.posts p where p.id = post_id)
 );
 create policy "Users create own comments" on public.comments for insert with check (auth.uid() = author_id);
 create policy "Users delete own comments" on public.comments for delete using (auth.uid() = author_id);
