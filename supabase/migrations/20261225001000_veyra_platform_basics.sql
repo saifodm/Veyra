@@ -243,3 +243,74 @@ grant execute on function public.mark_veyra_conversation_read(uuid) to authentic
 insert into public.veyra_platform_settings(key,value) values
  ('maintenance_mode','false'::jsonb),('registration_enabled','true'::jsonb),('max_upload_mb','20'::jsonb),('announcement','""'::jsonb)
 on conflict(key) do nothing;
+
+
+-- Safe conversation creation: the caller may start a direct conversation with one active account.
+create or replace function public.start_veyra_conversation(p_other_user_id uuid)
+returns uuid language plpgsql security definer set search_path=public
+as $$
+declare new_conversation uuid;
+begin
+ if auth.uid() is null or p_other_user_id=auth.uid() then raise exception 'Choose another account'; end if;
+ if not exists(select 1 from public.profiles where id=p_other_user_id and account_status='active') then raise exception 'Account unavailable'; end if;
+ select c.id into new_conversation
+ from public.conversations c
+ join public.conversation_members a on a.conversation_id=c.id and a.user_id=auth.uid()
+ join public.conversation_members b on b.conversation_id=c.id and b.user_id=p_other_user_id
+ where (select count(*) from public.conversation_members cm where cm.conversation_id=c.id)=2
+ limit 1;
+ if new_conversation is not null then return new_conversation; end if;
+ insert into public.conversations default values returning id into new_conversation;
+ insert into public.conversation_members(conversation_id,user_id) values(new_conversation,auth.uid()),(new_conversation,p_other_user_id);
+ return new_conversation;
+end;
+$$;
+revoke all on function public.start_veyra_conversation(uuid) from public;
+grant execute on function public.start_veyra_conversation(uuid) to authenticated;
+
+-- Notifications are generated server-side from social activity.
+create or replace function public.notify_veyra_like()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+declare owner_id uuid;
+begin
+ select author_id into owner_id from public.posts where id=new.post_id;
+ if owner_id is not null and owner_id<>new.user_id then
+  insert into public.veyra_notifications(user_id,actor_id,type,entity_id,message)
+  values(owner_id,new.user_id,'like',new.post_id,'liked your post');
+ end if;
+ return new;
+end;
+$$;
+drop trigger if exists veyra_like_notification on public.likes;
+create trigger veyra_like_notification after insert on public.likes for each row execute function public.notify_veyra_like();
+
+create or replace function public.notify_veyra_comment()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+declare owner_id uuid;
+begin
+ select author_id into owner_id from public.posts where id=new.post_id;
+ if owner_id is not null and owner_id<>new.author_id then
+  insert into public.veyra_notifications(user_id,actor_id,type,entity_id,message)
+  values(owner_id,new.author_id,'comment',new.post_id,'commented on your post');
+ end if;
+ return new;
+end;
+$$;
+drop trigger if exists veyra_comment_notification on public.comments;
+create trigger veyra_comment_notification after insert on public.comments for each row execute function public.notify_veyra_comment();
+
+create or replace function public.notify_veyra_follow()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+begin
+ if new.status='accepted' then
+  insert into public.veyra_notifications(user_id,actor_id,type,entity_id,message)
+  values(new.followed_id,new.follower_id,'follow',new.follower_id,'started following you');
+ end if;
+ return new;
+end;
+$$;
+drop trigger if exists veyra_follow_notification on public.follows;
+create trigger veyra_follow_notification after insert or update of status on public.follows for each row execute function public.notify_veyra_follow();
