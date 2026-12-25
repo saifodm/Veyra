@@ -25,6 +25,7 @@ export default function Profile() {
   const [posts, setPosts] = useState([])
   const [tab, setTab] = useState('posts')
   const [followState, setFollowState] = useState(null)
+  const [profileFollowsViewer,setProfileFollowsViewer] = useState(false)
   const [loading, setLoading] = useState(true)
   const [tabLoading, setTabLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -56,11 +57,12 @@ export default function Profile() {
       if (!person) { setProfile(null); return }
       setProfile(person)
       setDraft({ ...emptyProfile, ...person })
-      const [postResult, followerResult, followingResult, followResult, pinResult, highlightResult] = await Promise.all([
+      const [postResult, followerResult, followingResult, followResult, reverseFollowResult, pinResult, highlightResult] = await Promise.all([
         supabase.from('posts').select('id,caption,created_at').eq('author_id', person.id).order('created_at', { ascending: false }).limit(60),
         supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('followed_id', person.id).eq('status', 'accepted'),
         supabase.from('follows').select('followed_id', { count: 'exact', head: true }).eq('follower_id', person.id).eq('status', 'accepted'),
         person.id === user.id ? Promise.resolve({ data: null }) : supabase.from('follows').select('status').eq('follower_id', user.id).eq('followed_id', person.id).maybeSingle(),
+        person.id === user.id ? Promise.resolve({ data: null }) : supabase.from('follows').select('status').eq('follower_id', person.id).eq('followed_id', user.id).eq('status','accepted').maybeSingle(),
         supabase.from('profile_pins').select('post_id,position').eq('profile_id', person.id).order('position'),
         supabase.from('profile_highlights').select('id,title,image_url,created_at').eq('profile_id', person.id).order('created_at', { ascending: false })
       ])
@@ -68,6 +70,7 @@ export default function Profile() {
       setPosts(postResult.data || [])
       setCounts({ posts: postResult.data?.length || 0, followers: followerResult.count || 0, following: followingResult.count || 0 })
       setFollowState(followResult.data?.status || null)
+      setProfileFollowsViewer(Boolean(reverseFollowResult.data))
       setPins(pinResult.data || [])
       setHighlights(highlightResult.data || [])
     } catch (e) { setError(e.message || 'Could not load this profile.') }
@@ -166,6 +169,15 @@ export default function Profile() {
     finally { setSaving(false) }
   }
 
+  async function openDirectMessage() {
+    if (!profile || !user) return
+    try {
+      const {data,error:e}=await supabase.rpc('start_veyra_conversation',{p_other_user_id:profile.id})
+      if(e) throw e
+      navigate('/messages?conversation='+data)
+    } catch(e) { setError(e.message || 'Messaging is not available yet.') }
+  }
+
   async function toggleFollow() {
     if (!profile || !user || isOwner) return
     setError(''); setNotice('')
@@ -244,7 +256,7 @@ export default function Profile() {
     <div className="profile-main">
       <div className="profile-identity-row">
         <div className="profile-avatar-wrap"><img className="profile-avatar" src={profile.avatar_url || fallbackAvatar} alt={profile.display_name || profile.username} onError={e => { e.currentTarget.src = fallbackAvatar }}/>{isOwner && <button className="profile-avatar-edit" aria-label="Change profile photo" onClick={() => avatarInput.current?.click()}><Camera size={15}/></button>}<input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => uploadImage(e.target.files?.[0], 'avatar')}/></div>
-        <div className="profile-actions">{isOwner ? <button className="profile-secondary" onClick={() => { setEditing(v => !v); setError('') }}><Settings2 size={15}/>{editing ? 'Close editor' : 'Edit profile'}</button> : <button className="profile-primary" onClick={toggleFollow}>{followState === 'accepted' ? <><UserCheck size={15}/> Following</> : followState === 'pending' ? <><Check size={15}/> Requested</> : <><UserPlus size={15}/> Follow</>}</button>}</div>
+        <div className="profile-actions">{isOwner ? <button className="profile-secondary" onClick={() => { setEditing(v => !v); setError('') }}><Settings2 size={15}/>{editing ? 'Close editor' : 'Edit profile'}</button> : <><button className="profile-primary" onClick={toggleFollow}>{followState === 'accepted' ? <><UserCheck size={15}/> Following</> : followState === 'pending' ? <><Check size={15}/> Requested</> : <><UserPlus size={15}/> Follow</>}</button>{followState === 'accepted' && (!profile.is_private || profileFollowsViewer) && <button className="profile-secondary" onClick={openDirectMessage}><MessageCircle size={15}/> Message</button>}</>}</div>
       </div>
       <div className="profile-name-block"><h1>{profile.display_name || profile.username}{profile.is_verified && <span className="profile-verified-badge" title="Verified account">✓</span>}</h1><span>@{profile.username}</span>{profile.is_private && <span className="profile-private"><Lock size={12}/> Private account</span>}</div>
       <div className="profile-stats"><div><strong>{counts.posts}</strong><span>posts</span></div><button onClick={() => openSocialList('followers')}><strong>{counts.followers}</strong><span>followers</span></button><button onClick={() => openSocialList('following')}><strong>{counts.following}</strong><span>following</span></button></div>
