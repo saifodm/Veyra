@@ -98,3 +98,35 @@ as $$
 $$;
 revoke all on function public.list_veyra_messageable_people(text) from public;
 grant execute on function public.list_veyra_messageable_people(text) to authenticated;
+
+drop function if exists public.list_veyra_notifications();
+create function public.list_veyra_notifications()
+returns table(id uuid,user_id uuid,actor_id uuid,type text,entity_id uuid,message text,is_read boolean,created_at timestamptz,actor_username text,actor_display_name text,actor_avatar_url text,actor_is_private boolean,viewer_follows_actor boolean,follow_status text)
+language sql stable security definer set search_path=public
+as $$
+ select n.id,n.user_id,n.actor_id,n.type,n.entity_id,n.message,n.is_read,n.created_at,
+ p.username,p.display_name,p.avatar_url,p.is_private,
+ exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=p.id and f.status='accepted'),
+ (select f.status from public.follows f where f.follower_id=p.id and f.followed_id=auth.uid())
+ from public.veyra_notifications n left join public.profiles p on p.id=n.actor_id
+ where n.user_id=auth.uid() order by n.created_at desc limit 100;
+$$;
+grant execute on function public.list_veyra_notifications() to authenticated;
+
+create or replace function public.notify_veyra_follow()
+returns trigger language plpgsql security definer set search_path=public
+as $$
+begin
+ if tg_op='INSERT' then
+  insert into public.veyra_notifications(user_id,actor_id,type,entity_id,message)
+  values(new.followed_id,new.follower_id,'follow',new.follower_id,
+    case when new.status='pending' then 'requested to follow you' else 'started following you' end);
+ elsif old.status is distinct from new.status and new.status='accepted' then
+  insert into public.veyra_notifications(user_id,actor_id,type,entity_id,message)
+  values(new.followed_id,new.follower_id,'follow',new.follower_id,'started following you');
+ end if;
+ return new;
+end;
+$$;
+drop trigger if exists veyra_follow_notification on public.follows;
+create trigger veyra_follow_notification after insert or update of status on public.follows for each row execute function public.notify_veyra_follow();
