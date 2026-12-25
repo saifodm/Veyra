@@ -165,3 +165,30 @@ end;
 $$;
 revoke all on function public.list_veyra_staff_audit() from public;
 grant execute on function public.list_veyra_staff_audit() to authenticated;
+
+
+-- Allow reporter profile deletion without blocking account deletion.
+alter table public.veyra_reports alter column reporter_id drop not null;
+
+create or replace function public.submit_veyra_report(
+  p_reason text,
+  p_details text default '',
+  p_target_user_id uuid default null,
+  p_post_id uuid default null,
+  p_comment_id uuid default null
+)
+returns uuid language plpgsql security definer set search_path=public
+as $$
+declare report_id uuid;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  if p_reason is null or char_length(trim(p_reason)) < 2 or char_length(trim(p_reason)) > 80 then raise exception 'Choose a valid report reason'; end if;
+  if char_length(coalesce(p_details,'')) > 2000 then raise exception 'Report details are too long'; end if;
+  insert into public.veyra_reports(reporter_id,target_user_id,post_id,comment_id,reason,details)
+  values(auth.uid(),p_target_user_id,p_post_id,p_comment_id,trim(p_reason),coalesce(p_details,''))
+  returning id into report_id;
+  return report_id;
+end;
+$$;
+revoke all on function public.submit_veyra_report(text,text,uuid,uuid,uuid) from public;
+grant execute on function public.submit_veyra_report(text,text,uuid,uuid,uuid) to authenticated;
