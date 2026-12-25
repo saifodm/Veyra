@@ -105,3 +105,5 @@
 .staff-footnote{display:flex;align-items:center;gap:7px;color:#9a9e94;font-size:9px;margin-top:16px}
 @media(max-width:850px){.staff-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-heading h1{font-size:27px}}
 @media(max-width:520px){.staff-page{padding-top:18px}.staff-heading{flex-direction:column}.staff-stats{gap:9px}.staff-stat{padding:13px}.staff-stat strong{font-size:22px}.staff-section-head{align-items:flex-start}.staff-search{margin-bottom:12px}.staff-table th,.staff-table td{padding:11px 10px}}
+
+.account-role-badge{display:inline-flex;align-items:center;padding:4px 7px;border-radius:6px;background:#f2f3ef;color:#62675e;font-size:8px;font-weight:800;text-transform:capitalize}.account-role-badge.role-owner{background:#f5f0df;color:#8a7136}.account-role-badge.role-admin{background:#edf1fa;color:#536b9c}.account-role-badge.role-moderator{background:#edf4ed;color:#5d7a5d}.account-role-badge.role-subscribed_member{background:#f4eff9;color:#80659b}
