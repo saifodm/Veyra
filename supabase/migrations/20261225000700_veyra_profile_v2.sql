@@ -127,3 +127,28 @@ $$;
 drop trigger if exists enforce_profile_pin_limit on public.profile_pins;
 create trigger enforce_profile_pin_limit before insert or update on public.profile_pins
 for each row execute function public.limit_profile_pins();
+
+
+-- Enforce the profile owner's comment preference for new comments.
+drop policy if exists "Users comment on visible posts" on public.comments;
+create policy "Users comment on visible posts" on public.comments for insert with check (
+  auth.uid() = author_id
+  and exists (
+    select 1
+    from public.posts p
+    join public.profiles owner_profile on owner_profile.id = p.author_id
+    where p.id = post_id
+      and (
+        owner_profile.allow_comments = 'everyone'
+        or (
+          owner_profile.allow_comments = 'followers'
+          and exists (
+            select 1 from public.follows f
+            where f.follower_id = auth.uid()
+              and f.followed_id = owner_profile.id
+              and f.status = 'accepted'
+          )
+        )
+      )
+  )
+);
