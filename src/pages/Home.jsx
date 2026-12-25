@@ -4,8 +4,8 @@ import PostCard from '../components/PostCard'
 export default function Home() {
   return <div className="feed-column">
     <section className="stories-card">
-      {stories.map((story, i) => <button className="story" key={story.name}>
-        <span className={`story-ring ${story.own ? 'own-story' : ''}`}><img src={story.avatar}/>{story.own && <i><Plus size={13}/></i>}</span>
+      {stories.map((story) => <button className="story" key={story.name} type="button">
+        <span className={`story-ring ${story.own ? 'own-story' : ''}`}><img src={story.avatar} alt="" loading="lazy"/>{story.own && <i><Plus size={13}/></i>}</span>
         <span>{story.name}</span>
       </button>)}
     </section>
