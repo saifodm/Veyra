@@ -32,7 +32,7 @@ for all to authenticated using(blocker_id=auth.uid()) with check(blocker_id=auth
 alter table public.stories add column if not exists audience text not null default 'followers' check(audience in ('followers','close_friends'));
 
 create or replace function public.veyra_is_blocked(p_first uuid,p_second uuid)
-returns boolean language sql stable security definer set search_path=public as $
+returns boolean language sql stable security definer set search_path=public as $$
  select exists(select 1 from public.blocked_users b where
   (b.blocker_id=p_first and b.blocked_id=p_second)
   or (b.blocker_id=p_second and b.blocked_id=p_first));
@@ -230,7 +230,7 @@ grant execute on function public.search_veyra_people(text) to authenticated;
 
 -- Prevent a blocked account from continuing to send messages in an existing conversation.
 create or replace function public.prevent_blocked_veyra_message()
-returns trigger language plpgsql security definer set search_path=public as $
+returns trigger language plpgsql security definer set search_path=public as $$
 begin
  if exists(
   select 1 from public.conversation_members cm
