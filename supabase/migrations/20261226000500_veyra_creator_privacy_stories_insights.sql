@@ -29,6 +29,8 @@ drop policy if exists "Users manage their blocked accounts" on public.blocked_us
 create policy "Users manage their blocked accounts" on public.blocked_users
 for all to authenticated using(blocker_id=auth.uid()) with check(blocker_id=auth.uid());
 
+alter table public.stories add column if not exists audience text not null default 'followers' check(audience in ('followers','close_friends'));
+
 create table if not exists public.story_views (
   story_id uuid not null references public.stories(id) on delete cascade,
   viewer_id uuid not null references public.profiles(id) on delete cascade,
