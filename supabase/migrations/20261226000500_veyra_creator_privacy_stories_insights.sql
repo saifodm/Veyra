@@ -46,7 +46,7 @@ revoke all on function public.veyra_is_blocked(uuid,uuid) from public;
 grant execute on function public.veyra_is_blocked(uuid,uuid) to authenticated;
 
 create or replace function public.veyra_can_view_story(p_story_id uuid)
-returns boolean language sql stable security definer set search_path=public as $
+returns boolean language sql stable security definer set search_path=public as $$
  select exists(
   select 1 from public.stories s join public.profiles p on p.id=s.author_id
   where s.id=p_story_id and s.expires_at>now() and (
@@ -58,14 +58,14 @@ returns boolean language sql stable security definer set search_path=public as $
    )
   )
  );
-$;
+$$;
 revoke all on function public.veyra_can_view_story(uuid) from public;
 grant execute on function public.veyra_can_view_story(uuid) to authenticated;
 
 -- Security-definer Explore must enforce blocks itself because it bypasses table RLS.
 create or replace function public.get_veyra_explore()
 returns table(post_id uuid,caption text,created_at timestamptz,author_id uuid,username text,display_name text,avatar_url text,media_path text,media_type text)
-language plpgsql stable security definer set search_path=public as $
+language plpgsql stable security definer set search_path=public as $$
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  return query
@@ -76,7 +76,7 @@ begin
    and not public.veyra_is_blocked(auth.uid(),p.author_id)
  order by p.created_at desc limit 60;
 end;
-$;
+$$;
 revoke all on function public.get_veyra_explore() from public;
 grant execute on function public.get_veyra_explore() to authenticated;
 
