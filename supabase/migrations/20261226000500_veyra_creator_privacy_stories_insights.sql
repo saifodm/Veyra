@@ -112,14 +112,6 @@ drop policy if exists "Creators read post views" on public.post_views;
 create policy "Creators read post views" on public.post_views for select to authenticated
 using(exists(select 1 from public.posts p where p.id=post_id and p.author_id=auth.uid()));
 
-drop policy if exists "Staff review verification requests" on public.verification_requests;
-create policy "Staff review verification requests" on public.verification_requests
-for select to authenticated using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin')));
-drop policy if exists "Staff update verification requests" on public.verification_requests;
-create policy "Staff update verification requests" on public.verification_requests
-for update to authenticated using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin')))
-with check(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin')));
-
 create table if not exists public.verification_requests (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references public.profiles(id) on delete cascade,
@@ -132,6 +124,13 @@ create table if not exists public.verification_requests (
   created_at timestamptz not null default now()
 );
 alter table public.verification_requests enable row level security;
+drop policy if exists "Staff review verification requests" on public.verification_requests;
+create policy "Staff review verification requests" on public.verification_requests
+for select to authenticated using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin')));
+drop policy if exists "Staff update verification requests" on public.verification_requests;
+create policy "Staff update verification requests" on public.verification_requests
+for update to authenticated using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin')))
+with check(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin')));
 drop policy if exists "Users submit verification requests" on public.verification_requests;
 create policy "Users submit verification requests" on public.verification_requests for insert to authenticated with check(user_id=auth.uid());
 drop policy if exists "Users read own verification requests" on public.verification_requests;
