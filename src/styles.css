@@ -693,3 +693,13 @@
 .platform-notice-actor:hover strong{text-decoration:underline}
 .platform-notice-message small{font-size:9px;color:#92988c}
 .platform-notice-message:hover small{color:#59664f}
+
+
+/* Comment like controls */
+.comment-like-control{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px;min-height:18px}
+.comment-heart{display:inline-flex;align-items:center;justify-content:center;padding:2px;border:0;background:transparent;color:#9aa194;cursor:pointer}
+.comment-heart.is-liked,.comment-heart.author-liked{color:#df405b}
+.comment-heart:hover{transform:scale(1.08)}
+.comment-like-count{padding:0;border:0;background:transparent;color:#7a8373;font-size:9px;font-weight:700;cursor:pointer}
+.comment-like-count:hover{text-decoration:underline}
+.author-liked-label{color:#d64a60;font-size:9px;font-weight:650}
