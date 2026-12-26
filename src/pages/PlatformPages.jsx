@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Search, Compass, Hash, Bell, MessageCircle, Send, Check, Settings, Shield, Megaphone, RefreshCw, UserRound, Image as ImageIcon, Phone, Video, Info, Smile, Mic, Plus, MoreHorizontal, Paperclip, Reply, Pencil, Trash2, Heart, Users, X, Image as ImageIcon, Film, Pin, Archive, BellOff, Clock, Circle, CheckCheck } from 'lucide-react'
+import { Search, Compass, Hash, Bell, MessageCircle, Send, Check, Settings, Shield, Megaphone, RefreshCw, UserRound, Image as ImageIcon, Phone, Video, Info, Smile, Mic, Plus, MoreHorizontal, Paperclip, Reply, Pencil, Trash2, Heart, Users, X, Film, Pin, Archive, BellOff, Clock, Circle, CheckCheck } from 'lucide-react'
 import { Link, useSearchParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
