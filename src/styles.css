@@ -660,3 +660,30 @@
 .post-replying-to button{border:0;background:none;color:#536b49;font-size:9px;font-weight:700}
 .post-detail-error{margin:0;padding:8px 15px 12px}
 @media(max-width:650px){.post-detail-page{padding:10px!important}.post-detail-card{border-radius:0}.post-detail-card>img,.post-detail-card>video{max-height:65vh}.post-detail-actions{gap:12px}}
+
+
+/* Notification navigation and post likes list */
+.platform-notification-row .platform-notice-open{display:flex;align-items:center;gap:11px;flex:1;min-width:0;padding:13px;border:0;background:transparent;text-align:left}
+.platform-notice-avatar,.platform-notice-copy{padding:0;border:0;background:transparent;cursor:pointer;text-align:left}
+.platform-notice-avatar{display:flex;flex:0 0 auto}
+.platform-notice-copy{display:grid;gap:5px;flex:1;min-width:0}
+.platform-notice-copy strong:hover{text-decoration:underline}
+.platform-notice-icon img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.platform-notification-row{display:flex;align-items:center;gap:7px}
+.post-detail-actions .post-like-count{margin-right:auto;padding:0;border:0;background:transparent;color:#737c6e;font-size:10px;font-weight:600;cursor:pointer}
+.post-detail-actions .post-like-count:hover{text-decoration:underline;color:#30372d}
+.post-detail-actions>span{margin-right:0}
+.post-comment-highlight{border-radius:10px;background:#f1f5e9;box-shadow:0 0 0 2px #cbd9bd;transition:background .3s ease}
+.post-comment-thread.post-comment-highlight{padding:9px}
+.post-likers-backdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:#1118}
+.post-likers-modal{width:min(390px,100%);max-height:min(70vh,560px);overflow:auto;border:1px solid #e8ebe4;border-radius:14px;background:#fff;box-shadow:0 16px 55px #0002}
+.post-likers-modal>header{position:sticky;top:0;display:flex;align-items:center;justify-content:center;padding:15px;border-bottom:1px solid #edf0e9;background:#fff}
+.post-likers-modal>header strong{font-size:13px;color:#30372d}
+.post-likers-modal>header button{position:absolute;right:13px;top:12px;padding:5px;border:0;background:transparent;color:#596251}
+.post-liker-row{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#30372d;text-decoration:none}
+.post-liker-row:hover{background:#f7f8f5}
+.post-liker-row>img,.post-liker-row>.post-comment-avatar{width:36px;height:36px;flex:0 0 36px;overflow:hidden;border-radius:50%;object-fit:cover}
+.post-liker-row>span:last-child{display:grid;gap:3px}
+.post-liker-row strong{font-size:11px}
+.post-liker-row small{font-size:9px;color:#92998c}
+.post-likers-modal>.post-no-comments{padding:15px}
