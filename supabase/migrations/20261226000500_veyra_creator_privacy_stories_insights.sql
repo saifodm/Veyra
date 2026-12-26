@@ -130,7 +130,7 @@ create policy "Users update their story reactions" on public.story_reactions for
 using(user_id=auth.uid() and public.veyra_can_view_story(story_id)) with check(user_id=auth.uid() and public.veyra_can_view_story(story_id));
 
 create or replace function public.react_veyra_story(p_story_id uuid,p_emoji text)
-returns void language plpgsql security definer set search_path=public as $
+returns void language plpgsql security definer set search_path=public as $$
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  if char_length(coalesce(p_emoji,''))<1 or char_length(p_emoji)>16 then raise exception 'Choose a valid reaction'; end if;
@@ -139,7 +139,7 @@ begin
  values(p_story_id,auth.uid(),p_emoji)
  on conflict(story_id,user_id) do update set emoji=excluded.emoji,created_at=now();
 end;
-$;
+$$;
 revoke all on function public.react_veyra_story(uuid,text) from public;
 grant execute on function public.react_veyra_story(uuid,text) to authenticated;
 
