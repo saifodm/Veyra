@@ -240,6 +240,31 @@ $$;
 revoke all on function public.get_veyra_story_feed() from public;
 grant execute on function public.get_veyra_story_feed() to authenticated;
 
+-- Private post media bucket used by Reels and signed media previews.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('post-media','post-media',false,52428800,array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm'])
+on conflict(id) do nothing;
+drop policy if exists "Read post media for visible posts" on storage.objects;
+create policy "Read post media for visible posts" on storage.objects for select to authenticated
+using(bucket_id='post-media' and exists(
+ select 1 from public.post_media pm join public.posts p on p.id=pm.post_id
+ where pm.storage_path=name and (
+  p.author_id=auth.uid() or (
+   not exists(select 1 from public.blocked_users b where
+    (b.blocker_id=auth.uid() and b.blocked_id=p.author_id) or (b.blocker_id=p.author_id and b.blocked_id=auth.uid()))
+   and ((p.visibility='public' and exists(select 1 from public.profiles pr where pr.id=p.author_id and
+     (not pr.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=p.author_id and f.status='accepted'))))
+    or (p.visibility='followers' and exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=p.author_id and f.status='accepted')))
+  )
+ )
+));
+drop policy if exists "Authenticated members upload post media" on storage.objects;
+create policy "Authenticated members upload post media" on storage.objects for insert to authenticated
+with check(bucket_id='post-media' and owner_id=auth.uid()::text);
+drop policy if exists "Members delete their own post media" on storage.objects;
+create policy "Members delete their own post media" on storage.objects for delete to authenticated
+using(bucket_id='post-media' and owner_id=auth.uid()::text);
+
 -- Private story uploads. The app creates a signed URL only after the viewer has passed story RLS.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('veyra-stories','veyra-stories',false,52428800,array['image/jpeg','image/png','image/webp','video/mp4','video/webm'])
