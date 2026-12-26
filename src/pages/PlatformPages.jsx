@@ -100,11 +100,11 @@ export function MessagesPage() {
  useEffect(()=>{if(!active)return;let channel;let alive=true
   loadMessages(active)
   channel=supabase.channel('veyra-chat-live-'+active,{config:{presence:{key:user.id}}});chatChannel.current=channel
-   .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+active},()=>loadMessages(active))
+   .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+active},()=>{loadMessages(active);loadConversations()})
    .on('postgres_changes',{event:'*',schema:'public',table:'message_reactions'},()=>loadMessages(active))
    .on('postgres_changes',{event:'*',schema:'public',table:'message_hidden_for_user',filter:'user_id=eq.'+user.id},()=>loadMessages(active))
    .on('presence',{event:'sync'},()=>{const state=channel.presenceState();const peers=Object.values(state).flat().filter(p=>p.user_id!==user.id);setOnlinePeers(peers.map(p=>p.user_id));setPeerTyping(peers.some(p=>p.typing))})
-   .subscribe(async status=>{if(status==='SUBSCRIBED')await channel.track({user_id:user.id,typing:false})})
+   .subscribe(async status=>{if(status==='SUBSCRIBED'){await channel.track({user_id:user.id,typing:false});loadMessages(active)}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')setError('Live chat connection interrupted. Reconnecting…')})
   return()=>{alive=false;if(chatChannel.current===channel)chatChannel.current=null;if(channel)supabase.removeChannel(channel)}
  },[active,user.id])
  useEffect(()=>{if(!active)return;const channel=supabase.channel('veyra-chat-expiry-'+active).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+active},()=>loadMessages(active)).subscribe();return()=>supabase.removeChannel(channel)},[active])
