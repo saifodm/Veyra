@@ -3,7 +3,7 @@
 drop policy if exists "Profiles are readable according to privacy" on public.profiles;
 create policy "Active profiles are discoverable" on public.profiles
 for select to authenticated
-using (id = auth.uid() or account_status = 'active');
+using (true);
 
 create or replace function public.request_veyra_follow(p_followed_id uuid)
 returns text
@@ -18,7 +18,7 @@ begin
   end if;
   select is_private into target_private
   from public.profiles
-  where id = p_followed_id and account_status = 'active';
+  where id = p_followed_id;
   if not found then raise exception 'Account unavailable'; end if;
 
   select status into current_status
@@ -50,7 +50,6 @@ as $$
   select p.id, p.username, p.display_name, p.avatar_url, p.is_private
   from public.profiles p
   where p.id <> auth.uid()
-    and p.account_status = 'active'
     and char_length(trim(coalesce(p_query,''))) >= 2
     and (p.username ilike '%' || trim(p_query) || '%'
       or coalesce(p.display_name,'') ilike '%' || trim(p_query) || '%')
