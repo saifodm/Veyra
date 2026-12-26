@@ -69,14 +69,14 @@ using(exists(select 1 from public.stories s where s.id=story_id and s.author_id=
 drop policy if exists "Users record their own story views" on public.story_views;
 create policy "Users record their own story views" on public.story_views for insert to authenticated
 with check(viewer_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
- and (s.author_id=auth.uid() or (exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
+ and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
  and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))
  and not exists(select 1 from public.blocked_users b where (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid())))));
 
 drop policy if exists "Users react to visible stories" on public.story_reactions;
 create policy "Users react to visible stories" on public.story_reactions for insert to authenticated
 with check(user_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
- and (s.author_id=auth.uid() or (exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
+ and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
  and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))))
  and not exists(select 1 from public.blocked_users b where
   (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))));
@@ -89,7 +89,7 @@ create policy "View story media for allowed audience" on storage.objects for sel
 using(bucket_id='veyra-stories' and exists(
  select 1 from public.stories s where s.media_path=name and s.expires_at>now()
  and (s.author_id=auth.uid() or (
-  exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
+  exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
   and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))
   and not exists(select 1 from public.blocked_users b where
    (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))
@@ -125,7 +125,7 @@ using(sender_id=auth.uid() or exists(select 1 from public.stories s where s.id=s
 drop policy if exists "Members reply to visible stories" on public.story_replies;
 create policy "Members reply to visible stories" on public.story_replies for insert to authenticated
 with check(sender_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
- and (s.author_id=auth.uid() or (exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
+ and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
  and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))))
  and not exists(select 1 from public.blocked_users b where
   (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))));
@@ -278,7 +278,7 @@ language sql stable security definer set search_path=public as $$
   s.author_id=auth.uid()
   or (not exists(select 1 from public.blocked_users b where
    (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))
-   and exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
+   and exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
    and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))
   )
  )
