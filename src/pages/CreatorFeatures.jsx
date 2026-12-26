@@ -36,6 +36,8 @@ export function CreatePostPage() {
   const navigate=useNavigate()
   const [caption,setCaption]=useState('')
   const [hashtags,setHashtags]=useState('')
+  const [hashtagSuggestions,setHashtagSuggestions]=useState([])
+  const [showHashtagSuggestions,setShowHashtagSuggestions]=useState(false)
   const [location,setLocation]=useState('')
   const [visibility,setVisibility]=useState('public')
   const [file,setFile]=useState(null)
@@ -43,6 +45,9 @@ export function CreatePostPage() {
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   useEffect(()=>{if(!file){setPreview('');return}const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url)},[file])
+  const hashtagPrefix=hashtags.split(/[\\s,]+/).pop()?.replace(/^#/,'').toLowerCase()||''
+  useEffect(()=>{let active=true;if(!hashtagPrefix){setHashtagSuggestions([]);return}const timer=setTimeout(async()=>{const {data,error}=await supabase.from('posts').select('hashtags').limit(1000);if(!active||error)return;const counts=new Map();(data||[]).forEach(row=>(row.hashtags||[]).forEach(tag=>{const key=String(tag).toLowerCase();if(key.startsWith(hashtagPrefix))counts.set(key,(counts.get(key)||0)+1)}));setHashtagSuggestions([...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,8).map(([tag,count])=>({tag,count})))},180);return()=>{active=false;clearTimeout(timer)}},[hashtagPrefix])
+  function chooseHashtag(tag){const parts=hashtags.split(/([\\s,]+)/);let index=parts.length-1;while(index>=0&&/^[\\s,]+$/.test(parts[index]))index--;parts[index]='#'+tag;setHashtags(parts.join('')+' ');setShowHashtagSuggestions(false)}
   async function publish(event){
     event.preventDefault()
     if(!caption.trim()&&!file){setError('Add a caption or choose a photo/video.');return}
@@ -71,7 +76,7 @@ export function CreatePostPage() {
           <div className="instagram-create-author"><span>{profile?.avatar_url?<img src={profile.avatar_url} alt=""/>:<Users size={19}/>}</span><strong>{profile?.username?'@'+profile.username:'Your profile'}</strong></div>
           <textarea value={caption} onChange={e=>setCaption(e.target.value)} maxLength={2200} placeholder="Write a caption…"/>
           <small className="instagram-caption-count">{caption.length}/2,200</small>
-          <label className="instagram-extra-field"><span><Hash size={14}/> Hashtags</span><input value={hashtags} onChange={e=>setHashtags(e.target.value)} placeholder="travel, memories, weekend" maxLength={500}/><small>Separate hashtags with spaces or commas. You can add up to 30.</small></label>
+          <label className="instagram-extra-field hashtag-autocomplete"><span><Hash size={14}/> Hashtags</span><input value={hashtags} onFocus={()=>setShowHashtagSuggestions(true)} onBlur={()=>setTimeout(()=>setShowHashtagSuggestions(false),140)} onChange={e=>{setHashtags(e.target.value);setShowHashtagSuggestions(true)}} placeholder="#travel #memories #weekend" maxLength={500}/>{showHashtagSuggestions&&hashtagPrefix&&hashtagSuggestions.length>0&&<div className="hashtag-suggestion-list">{hashtagSuggestions.map(item=><button type="button" key={item.tag} onMouseDown={e=>e.preventDefault()} onClick={()=>chooseHashtag(item.tag)}><strong>#{item.tag}</strong><small>{item.count.toLocaleString()} {item.count===1?'post':'posts'}</small></button>)}</div>}<small>Type # and a few letters to see matching hashtags and how many posts use them.</small></label>
           <label className="instagram-extra-field"><span><MapPin size={14}/> Add location</span><input value={location} onChange={e=>setLocation(e.target.value)} placeholder="Add a place… " maxLength={120}/></label>
           <label className="instagram-audience-label">Who can see your post?</label>
           <select value={visibility} onChange={e=>setVisibility(e.target.value)}><option value="public">Everyone · Public</option><option value="followers">Followers</option></select>
@@ -142,7 +147,7 @@ export function PostDetailPage() {
       <header className="post-detail-header">{author?.avatar_url?<img src={author.avatar_url} alt=""/>:<span><Users size={18}/></span>}<div><strong>{author?.display_name||author?.username}</strong><small>@{author?.username} · {new Date(post.created_at).toLocaleDateString()}</small></div>{post.author_id===user.id&&<div className="post-owner-actions"><button type="button" className="post-owner-menu-trigger" aria-label="Post options" onClick={()=>setPostMenuOpen(value=>!value)}><MoreHorizontal size={21}/></button>{postMenuOpen&&<div className="post-owner-menu"><button type="button" onClick={()=>{setCaptionDraft(post.caption||'');setEditingCaption(true);setPostMenuOpen(false)}}><Pencil size={14}/> Edit post</button><button type="button" className="danger" disabled={postActionBusy} onClick={deletePost}><Trash2 size={14}/> Delete post</button></div>}</div>}</header>
       <div className="instagram-post-scroll">
         <div className="instagram-post-caption-row"><span className="instagram-post-avatar">{author?.avatar_url?<img src={author.avatar_url} alt=""/>:<Users size={15}/>}</span><div><strong>@{author?.username}</strong>{editingCaption?<div className="post-edit-caption"><textarea value={captionDraft} onChange={event=>setCaptionDraft(event.target.value)} maxLength={2200} autoFocus/><div><button type="button" onClick={()=>setEditingCaption(false)}>Cancel</button><button type="button" disabled={postActionBusy} onClick={savePostEdit}>{postActionBusy?'Saving…':'Save changes'}</button></div></div>:<p>{post.caption}</p>}
-          {(post.hashtags||[]).length>0&&<div className="instagram-post-hashtags">{post.hashtags.map(tag=><span key={tag}>#{tag}</span>)}</div>}
+          {(post.hashtags||[]).length>0&&<div className="instagram-post-hashtags">{post.hashtags.map(tag=><Link key={tag} to={"/explore?tag="+encodeURIComponent(tag)}>#{tag}</Link>)}</div>}
           {post.location&&<div className="instagram-post-location"><MapPin size={13}/>{post.location}</div>}
           <small>{new Date(post.created_at).toLocaleDateString()}</small></div></div>
         <section className="post-detail-comments"><h3>Comments · {comments.length}</h3>
