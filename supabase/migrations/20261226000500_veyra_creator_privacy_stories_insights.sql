@@ -30,9 +30,9 @@ for all to authenticated using(blocker_id=auth.uid()) with check(blocker_id=auth
 alter table public.stories add column if not exists audience text not null default 'followers' check(audience in ('followers','close_friends'));
 
 create or replace function public.veyra_is_close_friend(p_owner uuid,p_friend uuid)
-returns boolean language sql stable security definer set search_path=public as $
+returns boolean language sql stable security definer set search_path=public as $$
  select exists(select 1 from public.close_friends cf where cf.owner_id=p_owner and cf.friend_id=p_friend);
-$;
+$$;
 revoke all on function public.veyra_is_close_friend(uuid,uuid) from public;
 grant execute on function public.veyra_is_close_friend(uuid,uuid) to authenticated;
 
