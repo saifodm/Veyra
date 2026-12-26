@@ -36,7 +36,7 @@ returns boolean language sql stable security definer set search_path=public as $
  select exists(select 1 from public.blocked_users b where
   (b.blocker_id=p_first and b.blocked_id=p_second)
   or (b.blocker_id=p_second and b.blocked_id=p_first));
-$;
+$$;
 revoke all on function public.veyra_is_blocked(uuid,uuid) from public;
 grant execute on function public.veyra_is_blocked(uuid,uuid) to authenticated;
 
@@ -80,7 +80,7 @@ create policy "Users record their own story views" on public.story_views for ins
 with check(viewer_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
  and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
  and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))
- and not public.veyra_is_blocked(auth.uid(),s.author_id))));
+ and not public.veyra_is_blocked(auth.uid(),s.author_id))));)
 
 drop policy if exists "Users react to visible stories" on public.story_reactions;
 create policy "Users react to visible stories" on public.story_reactions for insert to authenticated
@@ -240,7 +240,7 @@ begin
   where cm.conversation_id=new.conversation_id and cm.user_id<>auth.uid()
  ) then raise exception 'Messaging is unavailable because one account has blocked the other'; end if;
  return new;
-end $;
+end $$;
 drop trigger if exists prevent_blocked_veyra_message_trigger on public.messages;
 create trigger prevent_blocked_veyra_message_trigger before insert on public.messages
 for each row execute function public.prevent_blocked_veyra_message();
