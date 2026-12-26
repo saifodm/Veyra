@@ -31,6 +31,15 @@ for all to authenticated using(blocker_id=auth.uid()) with check(blocker_id=auth
 
 alter table public.stories add column if not exists audience text not null default 'followers' check(audience in ('followers','close_friends'));
 
+create or replace function public.veyra_is_blocked(p_first uuid,p_second uuid)
+returns boolean language sql stable security definer set search_path=public as $
+ select exists(select 1 from public.blocked_users b where
+  (b.blocker_id=p_first and b.blocked_id=p_second)
+  or (b.blocker_id=p_second and b.blocked_id=p_first));
+$;
+revoke all on function public.veyra_is_blocked(uuid,uuid) from public;
+grant execute on function public.veyra_is_blocked(uuid,uuid) to authenticated;
+
 create table if not exists public.story_views (
   story_id uuid not null references public.stories(id) on delete cascade,
   viewer_id uuid not null references public.profiles(id) on delete cascade,
@@ -71,15 +80,14 @@ create policy "Users record their own story views" on public.story_views for ins
 with check(viewer_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
  and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
  and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))
- and not exists(select 1 from public.blocked_users b where (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid())))));
+ and not public.veyra_is_blocked(auth.uid(),s.author_id))));
 
 drop policy if exists "Users react to visible stories" on public.story_reactions;
 create policy "Users react to visible stories" on public.story_reactions for insert to authenticated
 with check(user_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
  and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
  and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))))
- and not exists(select 1 from public.blocked_users b where
-  (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))));
+ and not public.veyra_is_blocked(auth.uid(),s.author_id)));
 drop policy if exists "Users update their story reactions" on public.story_reactions;
 create policy "Users update their story reactions" on public.story_reactions for update to authenticated
 using(user_id=auth.uid()) with check(user_id=auth.uid());
@@ -91,8 +99,7 @@ using(bucket_id='veyra-stories' and exists(
  and (s.author_id=auth.uid() or (
   exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
   and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))
-  and not exists(select 1 from public.blocked_users b where
-   (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))
+  and not public.veyra_is_blocked(auth.uid(),s.author_id)
  ))
 ));
 
@@ -127,8 +134,7 @@ create policy "Members reply to visible stories" on public.story_replies for ins
 with check(sender_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
  and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
  and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))))
- and not exists(select 1 from public.blocked_users b where
-  (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))));
+ and not public.veyra_is_blocked(auth.uid(),s.author_id)));
 drop policy if exists "Users delete their own story replies" on public.story_replies;
 create policy "Users delete their own story replies" on public.story_replies for delete to authenticated using(sender_id=auth.uid());
 
@@ -182,16 +188,12 @@ create policy "Active profiles are discoverable" on public.profiles for select t
 using (
   id=auth.uid()
   or exists(select 1 from public.blocked_users b where b.blocker_id=auth.uid() and b.blocked_id=profiles.id)
-  or not exists(select 1 from public.blocked_users b where
-    (b.blocker_id=auth.uid() and b.blocked_id=profiles.id)
-    or (b.blocker_id=profiles.id and b.blocked_id=auth.uid()))
+  or not public.veyra_is_blocked(auth.uid(),profiles.id)
 );
 drop policy if exists "Posts respect account and post visibility" on public.posts;
 create policy "Posts respect account and post visibility" on public.posts for select to authenticated using (
   (author_id=auth.uid() or (
-    not exists(select 1 from public.blocked_users b where
-      (b.blocker_id=auth.uid() and b.blocked_id=posts.author_id)
-      or (b.blocker_id=posts.author_id and b.blocked_id=auth.uid()))
+    not public.veyra_is_blocked(auth.uid(),posts.author_id)
     and (
       (visibility='public' and exists(select 1 from public.profiles p where p.id=posts.author_id and
         (not p.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=posts.author_id and f.status='accepted'))))
@@ -204,9 +206,7 @@ create policy "Active stories respect account privacy" on public.stories for sel
  expires_at>now() and (
   author_id=auth.uid()
   or (
-   not exists(select 1 from public.blocked_users b where
-    (b.blocker_id=auth.uid() and b.blocked_id=stories.author_id)
-    or (b.blocker_id=stories.author_id and b.blocked_id=auth.uid()))
+   not public.veyra_is_blocked(auth.uid(),stories.author_id)
    and exists(select 1 from public.profiles p where p.id=stories.author_id and
     (not p.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=stories.author_id and f.status='accepted')))
    and (audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=stories.author_id and cf.friend_id=auth.uid()))
@@ -293,8 +293,7 @@ language sql stable security definer set search_path=public as $$
  from public.stories s join public.profiles p on p.id=s.author_id
  where s.expires_at>now() and (
   s.author_id=auth.uid()
-  or (not exists(select 1 from public.blocked_users b where
-   (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))
+  or (not public.veyra_is_blocked(auth.uid(),s.author_id)
    and exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
    and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))
   )
