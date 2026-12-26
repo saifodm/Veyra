@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { BarChart3, BadgeCheck, Shield, Users, UserPlus, UserMinus, Upload, Play, Heart, MessageCircle, Eye, Lock, X, CheckCircle2, AlertCircle, RefreshCw, Film } from 'lucide-react'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../contexts/AuthContext'
+
+function Shell({ eyebrow, title, description, children }) {
+  return <section className="platform-page creator-feature-page"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p className="platform-subtitle">{description}</p>{children}</section>
+}
+
+export function CreatorDashboard() {
+  const [days,setDays]=useState(30),[stats,setStats]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState('')
+  async function load(){setLoading(true);const {data,error:e}=await supabase.rpc('get_veyra_creator_insights',{p_days:days});if(e)setError(e.message);else{setStats(data?.[0]||null);setError('')}setLoading(false)}
+  useEffect(()=>{load()},[days])
+  const cards=[['Posts',stats?.total_posts,Film],['Likes',stats?.total_likes,Heart],['Comments',stats?.total_comments,MessageCircle],['Views',stats?.total_views,Eye],['Followers',stats?.total_followers,Users]]
+  return <Shell eyebrow="CREATOR STUDIO" title="Creator dashboard" description="Understand how your content is performing and grow your audience.">
+    <div className="creator-toolbar"><span>Performance period</span><select value={days} onChange={e=>setDays(Number(e.target.value))}><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select><button onClick={load} aria-label="Refresh insights"><RefreshCw size={15}/></button></div>
+    {error&&<p className="platform-error">{error}</p>}
+    <div className="creator-stat-grid">{cards.map(([label,value,Icon])=><article className="creator-stat-card" key={label}><span><Icon size={17}/></span><small>{label}</small><strong>{loading?'—':Number(value||0).toLocaleString()}</strong></article>)}</div>
+    <div className="creator-info-card"><BarChart3 size={20}/><div><strong>Creator insights</strong><p>Views are counted when signed-in members open supported Veyra video content. This dashboard reports real database totals, not estimated reach.</p></div></div>
+    <div className="creator-shortcuts"><Link to="/reels">Explore Reels</Link><Link to="/insights">Post insights</Link><Link to="/verification">Request verification</Link></div>
+  </Shell>
+}
+
+export function PostInsightsPage() {
+  const {user}=useAuth()
+  const [posts,setPosts]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState('')
+  useEffect(()=>{let alive=true;async function load(){const {data,error:e}=await supabase.from('posts').select('id,caption,created_at,post_media(media_type)').eq('author_id',user.id).order('created_at',{ascending:false}).limit(50);if(!alive)return;if(e)setError(e.message);else{const ids=(data||[]).map(p=>p.id);let counts={};if(ids.length){const {data:views,error:ve}=await supabase.from('post_views').select('post_id').in('post_id',ids);if(ve)setError(ve.message);else counts=(views||[]).reduce((a,v)=>(a[v.post_id]=(a[v.post_id]||0)+1,a),{})}setPosts((data||[]).map(p=>({...p,views:counts[p.id]||0})))}setLoading(false)}load();return()=>{alive=false}},[user?.id])
+  return <Shell eyebrow="CONTENT PERFORMANCE" title="Post insights" description="Review view counts for your recent posts and video content.">
+    {error&&<p className="platform-error">{error}</p>}{loading?<p className="platform-empty">Loading post insights…</p>:posts.length===0?<p className="platform-empty">Your published posts will appear here.</p>:<div className="creator-post-list">{posts.map(post=><article key={post.id}><div><strong>{post.caption||'Untitled post'}</strong><small>{new Date(post.created_at).toLocaleDateString()} · {(post.post_media||[]).map(m=>m.media_type).join(', ')||'Text post'}</small></div><span><Eye size={15}/>{post.views.toLocaleString()}</span></article>)}</div>}
+  </Shell>
+}
+
+export function ReelsPage() {
+  const [items,setItems]=useState([]),[urls,setUrls]=useState({}),[loading,setLoading]=useState(true),[error,setError]=useState('')
+  useEffect(()=>{let alive=true;async function load(){const {data,error:e}=await supabase.rpc('get_veyra_reels',{p_limit:40});if(!alive)return;if(e){setError(e.message);setLoading(false);return}setItems(data||[]);const pairs=await Promise.all((data||[]).map(async item=>{const {data:media,error:me}=await supabase.storage.from('post-media').createSignedUrl(item.storage_path,3600);return [item.post_id,me?null:media.signedUrl]}));if(alive)setUrls(Object.fromEntries(pairs.filter(x=>x[1])));setLoading(false)}load();return()=>{alive=false}},[])
+  useEffect(()=>{items.forEach(item=>{if(urls[item.post_id])supabase.rpc('record_veyra_post_view',{p_post_id:item.post_id})})},[items,urls])
+  return <Shell eyebrow="SHORT-FORM VIDEO" title="Reels" description="Discover video posts shared by public creators on Veyra.">
+    {error&&<p className="platform-error">{error}</p>}{loading?<p className="platform-empty">Finding Reels…</p>:items.length===0?<div className="creator-empty"><Film size={28}/><strong>No Reels yet</strong><span>When public video posts are shared, they will appear here.</span></div>:<div className="veyra-reels-grid">{items.map(item=><article key={item.post_id} className="veyra-reel-card">{urls[item.post_id]?<video src={urls[item.post_id]} controls playsInline preload="metadata"/>:<div className="reel-unavailable"><Play size={24}/><span>Video preview unavailable</span></div>}<div className="veyra-reel-caption"><strong>@{item.username}</strong><p>{item.caption}</p></div></article>)}</div>}
+  </Shell>
+}
+
+export function CloseFriendsPage() {
+  const {user}=useAuth()
+  const [friends,setFriends]=useState([]),[people,setPeople]=useState([]),[query,setQuery]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState('')
+  async function load(){setLoading(true);const {data,error:e}=await supabase.from('close_friends').select('friend_id,profiles!close_friends_friend_id_fkey(id,username,display_name,avatar_url)').eq('owner_id',user.id).order('created_at',{ascending:false});if(e)setError(e.message);else setFriends((data||[]).map(x=>x.profiles).filter(Boolean));setLoading(false)}
+  useEffect(()=>{load()},[user?.id])
+  async function search(value){setQuery(value);if(value.trim().length<2){setPeople([]);return}const {data,error:e}=await supabase.rpc('search_veyra_people',{p_query:value.trim()});if(e)setError(e.message);else setPeople((data||[]).filter(p=>p.id!==user.id))}
+  async function toggle(person,remove){setBusy(person.id);setError('');const result=remove?await supabase.from('close_friends').delete().eq('owner_id',user.id).eq('friend_id',person.id):await supabase.from('close_friends').insert({owner_id:user.id,friend_id:person.id});if(result.error)setError(result.error.message);else await load();setBusy('')}
+  return <Shell eyebrow="YOUR INNER CIRCLE" title="Close Friends" description="Choose who can see stories you share with your Close Friends audience.">
+    <div className="creator-search"><Users size={17}/><input value={query} onChange={e=>search(e.target.value)} placeholder="Find people to add"/></div>
+    {error&&<p className="platform-error">{error}</p>}
+    {people.length>0&&<div className="creator-people-results">{people.map(p=><article key={p.id}><span>{p.avatar_url?<img src={p.avatar_url} alt=""/>:<Users size={18}/>}</span><div><strong>{p.display_name||p.username}</strong><small>@{p.username}</small></div><button disabled={busy===p.id||friends.some(f=>f.id===p.id)} onClick={()=>toggle(p,false)}>{friends.some(f=>f.id===p.id)?'Added':'Add'}</button></article>)}</div>}
+    <h2 className="creator-subheading">Your list · {friends.length}</h2>
+    {loading?<p className="platform-empty">Loading Close Friends…</p>:friends.length===0?<p className="platform-empty">Your list is empty. Search above to add people.</p>:<div className="creator-people-results">{friends.map(p=><article key={p.id}><span>{p.avatar_url?<img src={p.avatar_url} alt=""/>:<Users size={18}/>}</span><div><strong>{p.display_name||p.username}</strong><small>@{p.username}</small></div><button className="secondary" disabled={busy===p.id} onClick={()=>toggle(p,true)}>Remove</button></article>)}</div>}
+  </Shell>
+}
+
+export function VerificationPage() {
+  const {user}=useAuth()
+  const [form,setForm]=useState({full_name:'',category:'creator',profile_url:'',explanation:''}),[requests,setRequests]=useState([]),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
+  useEffect(()=>{supabase.from('verification_requests').select('id,category,status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).then(({data,error:e})=>{if(e)setError(e.message);else setRequests(data||[])})},[user?.id])
+  async function submit(e){e.preventDefault();setBusy(true);setError('');setNotice('');const {data,error:e}=await supabase.from('verification_requests').insert({...form,user_id:user.id}).select('id,category,status,created_at').single();if(e)setError(e.message);else{setRequests(v=>[data,...v]);setNotice('Your verification request has been submitted.');setForm({full_name:'',category:'creator',profile_url:'',explanation:''})}setBusy(false)}
+  return <Shell eyebrow="ACCOUNT AUTHENTICITY" title="Request verification" description="Submit a request for the Veyra team to review. A request does not guarantee approval.">
+    <form className="creator-form" onSubmit={submit}><label>Full name<input required minLength={2} maxLength={100} value={form.full_name} onChange={e=>setForm(v=>({...v,full_name:e.target.value}))}/></label><label>Category<select value={form.category} onChange={e=>setForm(v=>({...v,category:e.target.value}))}><option value="creator">Creator</option><option value="business">Business</option><option value="public_figure">Public figure</option><option value="other">Other</option></select></label><label>Official website or profile link (optional)<input type="url" value={form.profile_url} onChange={e=>setForm(v=>({...v,profile_url:e.target.value}))}/></label><label>Why should this account be verified?<textarea required minLength={20} maxLength={1200} value={form.explanation} onChange={e=>setForm(v=>({...v,explanation:e.target.value}))}/></label><button disabled={busy}>{busy?'Submitting…':'Submit request'}</button></form>
+    {error&&<p className="platform-error">{error}</p>}{notice&&<p className="creator-success"><CheckCircle2 size={16}/>{notice}</p>}
+    <h2 className="creator-subheading">Your requests</h2>{requests.map(r=><article className="creator-request-row" key={r.id}><span>{r.category.replaceAll('_',' ')}</span><b className={'status-'+r.status}>{r.status}</b><small>{new Date(r.created_at).toLocaleDateString()}</small></article>)}
+  </Shell>
+}
+
+export function PrivacyCenterPage() {
+  const {user}=useAuth()
+  const [blocked,setBlocked]=useState([]),[people,setPeople]=useState([]),[query,setQuery]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState('')
+  async function load(){const {data,error:e}=await supabase.from('blocked_users').select('blocked_id,profiles!blocked_users_blocked_id_fkey(id,username,display_name,avatar_url)').eq('blocker_id',user.id);if(e)setError(e.message);else setBlocked((data||[]).map(x=>x.profiles).filter(Boolean))}
+  useEffect(()=>{load()},[user?.id])
+  async function search(value){setQuery(value);if(value.trim().length<2){setPeople([]);return}const {data,error:e}=await supabase.rpc('search_veyra_people',{p_query:value.trim()});if(e)setError(e.message);else setPeople((data||[]).filter(p=>p.id!==user.id))}
+  async function change(person,remove){setBusy(person.id);const r=remove?await supabase.from('blocked_users').delete().eq('blocker_id',user.id).eq('blocked_id',person.id):await supabase.from('blocked_users').insert({blocker_id:user.id,blocked_id:person.id});if(r.error)setError(r.error.message);else await load();setBusy('')}
+  return <Shell eyebrow="YOUR ACCOUNT CONTROLS" title="Privacy & security" description="Manage blocked accounts and your audience controls.">
+    <div className="creator-info-card"><Shield size={20}/><div><strong>Profile privacy</strong><p>Choose public or private profile visibility in Settings → Privacy & Presence.</p><Link to="/settings">Open privacy settings</Link></div></div>
+    <div className="creator-info-card"><Users size={20}/><div><strong>Close Friends</strong><p>Manage the people who can see your Close Friends stories.</p><Link to="/close-friends">Manage Close Friends</Link></div></div>
+    <h2 className="creator-subheading">Blocked accounts</h2><div className="creator-search"><Lock size={17}/><input value={query} onChange={e=>search(e.target.value)} placeholder="Search account to block"/></div>{error&&<p className="platform-error">{error}</p>}
+    {people.map(p=><article className="creator-block-row" key={p.id}><span><strong>{p.display_name||p.username}</strong><small>@{p.username}</small></span><button disabled={busy===p.id||blocked.some(b=>b.id===p.id)} onClick={()=>change(p,false)}>Block</button></article>)}
+    {blocked.map(p=><article className="creator-block-row" key={p.id}><span><strong>{p.display_name||p.username}</strong><small>@{p.username}</small></span><button className="secondary" disabled={busy===p.id} onClick={()=>change(p,true)}>Unblock</button></article>)}
+    {blocked.length===0&&people.length===0&&<p className="platform-empty">No blocked accounts.</p>}
+    <div className="creator-info-card"><Lock size={20}/><div><strong>Account security</strong><p>Keep your password private and use the password update option in account settings.</p><Link to="/settings">Open account settings</Link></div></div>
+  </Shell>
+}
+
+export function StoriesBar() {
+  const {user}=useAuth()
+  const input=useRef(null)
+  const [stories,setStories]=useState([]),[selected,setSelected]=useState(null),[mediaUrl,setMediaUrl]=useState(''),[audience,setAudience]=useState('followers'),[busy,setBusy]=useState(false),[error,setError]=useState('')
+  async function load(){const {data,error:e}=await supabase.rpc('get_veyra_story_feed');if(e)setError(e.message);else setStories(data||[])}
+  useEffect(()=>{load()},[user?.id])
+  async function createStory(file){if(!file)return;if(!['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(file.type)){setError('Choose a JPG, PNG, WebP or supported MP4/WebM video.');return}if(file.size>50*1024*1024){setError('Story files must be 50 MB or smaller.');return}setBusy(true);setError('');const ext=file.name.split('.').pop().toLowerCase();const path=user.id+'/'+crypto.randomUUID()+'.'+ext;const {error:up}=await supabase.storage.from('veyra-stories').upload(path,file,{contentType:file.type});if(up){setError(up.message);setBusy(false);return}const {error:e}=await supabase.from('stories').insert({author_id:user.id,media_path:path,media_type:file.type.startsWith('video/')?'video':'image',audience}).select().single();if(e)setError(e.message);else await load();setBusy(false);if(input.current)input.current.value=''}
+  async function openStory(story){setSelected(story);const {data,error:e}=await supabase.storage.from('veyra-stories').createSignedUrl(story.media_path,900);if(e){setError(e.message);return}setMediaUrl(data.signedUrl);await supabase.from('story_views').upsert({story_id:story.story_id,viewer_id:user.id},{onConflict:'story_id,viewer_id'})}
+  async function react(emoji){if(!selected)return;const {error:e}=await supabase.from('story_reactions').upsert({story_id:selected.story_id,user_id:user.id,emoji},{onConflict:'story_id,user_id'});if(e)setError(e.message)}
+  return <><section className="veyra-stories-bar"><div className="veyra-story-own"><button type="button" onClick={()=>input.current?.click()} disabled={busy}><span className="story-add-mark">{busy?'…':'+'}</span><strong>Your story</strong></button><select aria-label="Story audience" value={audience} onChange={e=>setAudience(e.target.value)}><option value="followers">Followers</option><option value="close_friends">Close Friends</option></select><input ref={input} hidden type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={e=>createStory(e.target.files?.[0])}/></div>{stories.filter(s=>s.author_id!==user.id).map(s=><button type="button" className="veyra-story-person" key={s.story_id} onClick={()=>openStory(s)}><span>{s.avatar_url?<img src={s.avatar_url} alt=""/>:<Users size={18}/>}</span><strong>{s.username}</strong></button>)}</section>{error&&<p className="platform-error">{error}</p>}{selected&&<div className="story-viewer-backdrop" onClick={()=>{setSelected(null);setMediaUrl('')}}><button className="story-viewer-close" onClick={()=>{setSelected(null);setMediaUrl('')}} aria-label="Close story"><X/></button><div className="story-viewer-card" onClick={e=>e.stopPropagation()}>{mediaUrl&&(selected.media_type==='video'?<video src={mediaUrl} autoPlay controls playsInline/>:<img src={mediaUrl} alt="Story"/>)}<div className="story-viewer-actions"><strong>@{selected.username}</strong><span>{selected.audience==='close_friends'?'Close Friends':'Story'}</span><button onClick={()=>react('❤️')}>❤️</button><button onClick={()=>react('🔥')}>🔥</button><button onClick={()=>react('👏')}>👏</button></div></div></div>}</>
+}
