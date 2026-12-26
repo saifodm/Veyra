@@ -67,7 +67,7 @@ export function MessagesPage() {
  const [showEmoji,setShowEmoji]=useState(false),[showSettings,setShowSettings]=useState(false),[settings,setSettings]=useState({})
  const [disappear,setDisappear]=useState(0),[groupMode,setGroupMode]=useState(false),[groupMembers,setGroupMembers]=useState([]),[groupTitle,setGroupTitle]=useState('')
  const [recording,setRecording]=useState(false)
- const typingTimer=useRef(null),mediaRecorder=useRef(null),recordedChunks=useRef([])
+ const typingTimer=useRef(null),mediaRecorder=useRef(null),recordedChunks=useRef([]),chatChannel=useRef(null)
  const emojiSet=['❤️','😂','😍','🔥','👏','😮','😢','👍','🎉','🙏']
  async function loadConversations(){
   const {data,error:e}=await supabase.rpc('list_veyra_conversations')
@@ -96,21 +96,21 @@ export function MessagesPage() {
  useEffect(()=>{loadConversations();loadRequests();const target=searchParams.get('conversation');if(target)setActive(target);const personId=searchParams.get('to');if(personId){supabase.from('profiles').select('id,username,display_name,avatar_url,is_private').eq('id',personId).maybeSingle().then(({data,error:e})=>{if(e)setError(e.message);else if(data)setSelectedPerson(data)})}},[searchParams])
  useEffect(()=>{if(!active)return;let channel;let alive=true
   loadMessages(active)
-  channel=supabase.channel('veyra-chat-live-'+active,{config:{presence:{key:user.id}}})
+  channel=supabase.channel('veyra-chat-live-'+active,{config:{presence:{key:user.id}}});chatChannel.current=channel
    .on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+active},()=>loadMessages(active))
    .on('postgres_changes',{event:'*',schema:'public',table:'message_reactions'},()=>loadMessages(active))
    .on('presence',{event:'sync'},()=>{const state=channel.presenceState();const peers=Object.values(state).flat().filter(p=>p.user_id!==user.id);setOnlinePeers(peers.map(p=>p.user_id));setPeerTyping(peers.some(p=>p.typing))})
    .subscribe(async status=>{if(status==='SUBSCRIBED')await channel.track({user_id:user.id,typing:false})})
-  return()=>{alive=false;if(channel)supabase.removeChannel(channel)}
+  return()=>{alive=false;if(chatChannel.current===channel)chatChannel.current=null;if(channel)supabase.removeChannel(channel)}
  },[active,user.id])
  useEffect(()=>{if(!active)return;const channel=supabase.channel('veyra-chat-expiry-'+active).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+active},()=>loadMessages(active)).subscribe();return()=>supabase.removeChannel(channel)},[active])
  async function findPeople(value){setSearch(value);if(value.trim().length<2){setPeople([]);return}const {data,error:e}=await supabase.rpc('list_veyra_messageable_people',{p_query:value});if(e)setError(e.message);else setPeople(data||[])}
  async function sendRequest(event){event.preventDefault();if(!selectedPerson||!requestText.trim())return;setBusy(true);setError('');const {data,error:e}=await supabase.rpc('send_veyra_message_request',{p_recipient_id:selectedPerson.id,p_body:requestText.trim()});if(e)setError(e.message);else if(data?.kind==='conversation'){setActive(data.conversation_id);await loadConversations();setNotice('Message sent.')}else setNotice('Message request sent. It will appear in their Requests folder.');setRequestText('');setSelectedPerson(null);setSearch('');setPeople([]);setBusy(false)}
  async function respond(request,accept){setBusy(true);const {data,error:e}=await supabase.rpc('respond_veyra_message_request',{p_request_id:request.id,p_accept:accept});if(e)setError(e.message);else{setRequests(items=>items.filter(x=>x.id!==request.id));if(accept){setActive(data);await loadConversations();setNotice('Request accepted. You can now reply.')}}setBusy(false)}
- async function updateTyping(value){setTyping(value);const ch=supabase.channel('veyra-chat-live-'+active);await ch.track({user_id:user.id,typing:value});if(typingTimer.current)clearTimeout(typingTimer.current);if(value)typingTimer.current=setTimeout(()=>{ch.track({user_id:user.id,typing:false});setTyping(false)},1800)}
+ async function updateTyping(value){setTyping(value);if(chatChannel.current)await chatChannel.current.track({user_id:user.id,typing:value});if(typingTimer.current)clearTimeout(typingTimer.current);if(value)typingTimer.current=setTimeout(()=>{ch.track({user_id:user.id,typing:false});setTyping(false)},1800)}
  async function send(event){event.preventDefault();if(!body.trim()&&!editing)return;if(!active)return;setBusy(true);setError('')
   if(editing){const {error:e}=await supabase.from('messages').update({body:body.trim(),edited_at:new Date().toISOString()}).eq('id',editing.id).eq('sender_id',user.id);if(e)setError(e.message);else{setEditing(null);setBody('');await loadMessages(active)}}
-  else {const exp=disappear?new Date(Date.now()+disappear*1000).toISOString():null;const {error:e}=await supabase.from('messages').insert({conversation_id:active,sender_id:user.id,body:body.trim(),reply_to:replyTo?.id||null,expires_at:exp});if(e)setError(e.message);else{setBody('');setReplyTo(null);await loadMessages(active);loadConversations()}}
+  else {const exp=disappear?new Date(Date.now()+disappear*1000).toISOString():null;if(chatChannel.current)await chatChannel.current.track({user_id:user.id,typing:false});setTyping(false);const {error:e}=await supabase.from('messages').insert({conversation_id:active,sender_id:user.id,body:body.trim(),reply_to:replyTo?.id||null,expires_at:exp});if(e)setError(e.message);else{setBody('');setReplyTo(null);await loadMessages(active);loadConversations()}}
   setBusy(false)
  }
  async function uploadAttachment(file){if(!file||!active)return;setBusy(true);const path=active+'/'+user.id+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');const {error:up}=await supabase.storage.from('veyra-messages').upload(path,file,{contentType:file.type,upsert:false});if(up){setError(up.message);setBusy(false);return}const {error:e}=await supabase.from('messages').insert({conversation_id:active,sender_id:user.id,body:'',attachment_path:path,attachment_type:file.type,attachment_name:file.name,reply_to:replyTo?.id||null,expires_at:disappear?new Date(Date.now()+disappear*1000).toISOString():null});if(e)setError(e.message);else{setReplyTo(null);await loadMessages(active)}setBusy(false)}
@@ -124,6 +124,7 @@ export function MessagesPage() {
  async function showAttachment(message){if(!message.attachment_path)return;const url=await signedMedia(message.attachment_path);if(url)window.open(url,'_blank','noopener,noreferrer')}
  const activeConversation=conversations.find(item=>item.conversation_id===active)
  const setting=settings[active]||{}
+ useEffect(()=>{setDisappear(Number(settings[active]?.disappear_after_seconds||0))},[active,settings])
  const requestCount=requests.length
  return <section className="message-instagram-page">
   <header className="message-page-heading"><div><span className="eyebrow">YOUR INBOX</span><h1>Messages</h1><p>Your conversations and private message requests.</p></div><div className="message-heading-actions"><button className="message-new-button" onClick={()=>setGroupMode(v=>!v)} aria-label="Create group"><Users size={18}/></button><button className="message-new-button" onClick={()=>{setActive('');setSelectedPerson(null);setSearch('')}} aria-label="New message"><Plus size={19}/></button></div></header>
