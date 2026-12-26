@@ -107,3 +107,17 @@ drop policy if exists "Owners delete own message media" on storage.objects;
 create policy "Owners delete own message media" on storage.objects for delete to authenticated using (
  bucket_id='veyra-messages' and owner_id=auth.uid()::text
 );
+
+
+create or replace function public.purge_veyra_expired_messages(p_conversation_id uuid)
+returns void language plpgsql security definer set search_path=public as $$
+begin
+ if auth.uid() is null or not exists(
+   select 1 from public.conversation_members cm
+   where cm.conversation_id=p_conversation_id and cm.user_id=auth.uid()
+ ) then raise exception 'Not a conversation member'; end if;
+ delete from public.messages
+ where conversation_id=p_conversation_id and expires_at is not null and expires_at<=now();
+end $$;
+revoke all on function public.purge_veyra_expired_messages(uuid) from public;
+grant execute on function public.purge_veyra_expired_messages(uuid) to authenticated;
