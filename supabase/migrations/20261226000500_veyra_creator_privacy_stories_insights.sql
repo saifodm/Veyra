@@ -45,6 +45,41 @@ $$;
 revoke all on function public.veyra_is_blocked(uuid,uuid) from public;
 grant execute on function public.veyra_is_blocked(uuid,uuid) to authenticated;
 
+create or replace function public.veyra_can_view_story(p_story_id uuid)
+returns boolean language sql stable security definer set search_path=public as $
+ select exists(
+  select 1 from public.stories s join public.profiles p on p.id=s.author_id
+  where s.id=p_story_id and s.expires_at>now() and (
+   s.author_id=auth.uid() or (
+    p.account_status='active'
+    and not public.veyra_is_blocked(auth.uid(),s.author_id)
+    and (not p.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted'))
+    and (s.audience='followers' or public.veyra_is_close_friend(s.author_id,auth.uid()))
+   )
+  )
+ );
+$;
+revoke all on function public.veyra_can_view_story(uuid) from public;
+grant execute on function public.veyra_can_view_story(uuid) to authenticated;
+
+-- Security-definer Explore must enforce blocks itself because it bypasses table RLS.
+create or replace function public.get_veyra_explore()
+returns table(post_id uuid,caption text,created_at timestamptz,author_id uuid,username text,display_name text,avatar_url text,media_path text,media_type text)
+language plpgsql stable security definer set search_path=public as $
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ return query
+ select p.id,p.caption,p.created_at,p.author_id,pr.username,pr.display_name,pr.avatar_url,pm.storage_path,pm.media_type
+ from public.posts p join public.profiles pr on pr.id=p.author_id
+ left join lateral(select storage_path,media_type from public.post_media where post_id=p.id order by position limit 1) pm on true
+ where p.visibility='public' and p.is_removed=false and pr.is_private=false and pr.account_status='active'
+   and not public.veyra_is_blocked(auth.uid(),p.author_id)
+ order by p.created_at desc limit 60;
+end;
+$;
+revoke all on function public.get_veyra_explore() from public;
+grant execute on function public.get_veyra_explore() to authenticated;
+
 create table if not exists public.story_views (
   story_id uuid not null references public.stories(id) on delete cascade,
   viewer_id uuid not null references public.profiles(id) on delete cascade,
@@ -57,7 +92,7 @@ create policy "Story owners read story views" on public.story_views for select t
 using(exists(select 1 from public.stories s where s.id=story_id and s.author_id=auth.uid()));
 drop policy if exists "Users record their own story views" on public.story_views;
 create policy "Users record their own story views" on public.story_views for insert to authenticated
-with check(viewer_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()));
+with check(viewer_id=auth.uid() and public.veyra_can_view_story(story_id));
 
 create table if not exists public.story_reactions (
   id uuid primary key default gen_random_uuid(),
@@ -73,7 +108,7 @@ create policy "Story participants read reactions" on public.story_reactions for 
 using(user_id=auth.uid() or exists(select 1 from public.stories s where s.id=story_id and s.author_id=auth.uid()));
 drop policy if exists "Users react to visible stories" on public.story_reactions;
 create policy "Users react to visible stories" on public.story_reactions for insert to authenticated
-with check(user_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()));
+with check(user_id=auth.uid() and public.veyra_can_view_story(story_id));
 drop policy if exists "Users remove own story reactions" on public.story_reactions;
 create policy "Users remove own story reactions" on public.story_reactions for delete to authenticated using(user_id=auth.uid());
 
@@ -82,10 +117,7 @@ create policy "Story owners read story views" on public.story_views for select t
 using(exists(select 1 from public.stories s where s.id=story_id and s.author_id=auth.uid()));
 drop policy if exists "Users record their own story views" on public.story_views;
 create policy "Users record their own story views" on public.story_views for insert to authenticated
-with check(viewer_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
- and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
- and (s.audience='followers' or public.veyra_is_close_friend(s.author_id,auth.uid()))
- and not public.veyra_is_blocked(auth.uid(),s.author_id)))));
+with check(viewer_id=auth.uid() and public.veyra_can_view_story(story_id));
 
 drop policy if exists "Users react to visible stories" on public.story_reactions;
 create policy "Users react to visible stories" on public.story_reactions for insert to authenticated
@@ -95,18 +127,11 @@ with check(user_id=auth.uid() and exists(select 1 from public.stories s where s.
  and not public.veyra_is_blocked(auth.uid(),s.author_id)));
 drop policy if exists "Users update their story reactions" on public.story_reactions;
 create policy "Users update their story reactions" on public.story_reactions for update to authenticated
-using(user_id=auth.uid()) with check(user_id=auth.uid());
+using(user_id=auth.uid() and public.veyra_can_view_story(story_id)) with check(user_id=auth.uid() and public.veyra_can_view_story(story_id));
 
 drop policy if exists "View story media for allowed audience" on storage.objects;
 create policy "View story media for allowed audience" on storage.objects for select to authenticated
-using(bucket_id='veyra-stories' and exists(
- select 1 from public.stories s where s.media_path=name and s.expires_at>now()
- and (s.author_id=auth.uid() or (
-  exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
-  and (s.audience='followers' or public.veyra_is_close_friend(s.author_id,auth.uid()))
-  and not public.veyra_is_blocked(auth.uid(),s.author_id)
- ))
-));
+using(bucket_id='veyra-stories' and exists(select 1 from public.stories s where s.media_path=name and public.veyra_can_view_story(s.id)));
 
 create or replace function public.review_veyra_verification(p_request_id uuid,p_approve boolean)
 returns void language plpgsql security definer set search_path=public as $$
@@ -136,10 +161,7 @@ create policy "Story owners and reply authors read story replies" on public.stor
 using(sender_id=auth.uid() or exists(select 1 from public.stories s where s.id=story_id and s.author_id=auth.uid()));
 drop policy if exists "Members reply to visible stories" on public.story_replies;
 create policy "Members reply to visible stories" on public.story_replies for insert to authenticated
-with check(sender_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
- and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
- and (s.audience='followers' or public.veyra_is_close_friend(s.author_id,auth.uid()))))
- and not public.veyra_is_blocked(auth.uid(),s.author_id)));
+with check(sender_id=auth.uid() and public.veyra_can_view_story(story_id));
 drop policy if exists "Users delete their own story replies" on public.story_replies;
 create policy "Users delete their own story replies" on public.story_replies for delete to authenticated using(sender_id=auth.uid());
 
@@ -329,8 +351,9 @@ using(bucket_id='post-media' and exists(
  select 1 from public.post_media pm join public.posts p on p.id=pm.post_id
  where pm.storage_path=name and (
   p.author_id=auth.uid() or (
-   not exists(select 1 from public.blocked_users b where
-    (b.blocker_id=auth.uid() and b.blocked_id=p.author_id) or (b.blocker_id=p.author_id and b.blocked_id=auth.uid()))
+   p.is_removed=false
+   and exists(select 1 from public.profiles pr where pr.id=p.author_id and pr.account_status='active')
+   and not public.veyra_is_blocked(auth.uid(),p.author_id)
    and ((p.visibility='public' and exists(select 1 from public.profiles pr where pr.id=p.author_id and
      (not pr.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=p.author_id and f.status='accepted'))))
     or (p.visibility='followers' and exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=p.author_id and f.status='accepted')))
