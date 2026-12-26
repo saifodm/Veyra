@@ -357,3 +357,34 @@
 .message-empty-state>span{font-size:12px}
 .message-empty-state button{margin-top:5px;padding:10px 16px;border-radius:9px;background:#293027;color:#fff;font-size:11px}
 @media(max-width:700px){.message-layout{grid-template-columns:120px minmax(0,1fr);height:calc(100vh - 230px);min-height:430px}.message-list{padding:8px 5px}.message-list-heading{padding:0 4px 10px}.message-list-heading strong{font-size:13px}.message-search{padding:8px 6px;margin:0 0 10px}.message-search input{font-size:10px}.message-conversation-row{gap:5px!important;padding:8px 4px!important}.message-conversation-row .message-person-avatar{width:32px;height:32px}.message-conversation-copy strong{font-size:9px}.message-conversation-copy small{font-size:8px}.message-thread-header{height:58px;padding:0 10px;gap:8px}.message-thread-header nav{gap:6px}.message-thread-header nav button{padding:3px}.message-thread-body{padding:14px 10px}.message-bubble{max-width:85%;font-size:11px}.message-composer{margin:0 7px 8px;padding:7px 9px;gap:7px}.message-composer>button{padding:2px}.message-page-heading h1{font-size:24px}}
+
+
+/* Veyra Messaging 2.0 controls */
+.message-heading-actions{display:flex;gap:8px}
+.message-hover-actions{display:none;position:absolute;top:-14px;right:8px;gap:3px;padding:3px;border:1px solid #e8ebe4;border-radius:20px;background:#fff;box-shadow:0 3px 12px #2222;z-index:2}
+.message-bubble{position:relative}
+.message-bubble:hover .message-hover-actions,.message-bubble:focus-within .message-hover-actions{display:flex}
+.message-hover-actions button{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;color:#596252;background:#fff}
+.message-reactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px}
+.message-reactions button{padding:3px 7px;border:1px solid #dfe4d9;border-radius:14px;background:#fff;font-size:10px;color:#30372c}
+.message-typing-indicator{padding:0 22px 8px;color:#899181;font-size:10px}
+.message-reply-preview{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 18px;background:#f4f6f1;color:#68715f;font-size:10px}
+.message-reply-preview span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.message-reply-preview button{color:#626b5b}
+.message-reply-label{display:block;margin-bottom:5px;color:#8b9382;font-size:9px}
+.message-attach-button{position:relative;display:grid;place-items:center;color:#596252;cursor:pointer}
+.message-attach-button input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.message-composer .recording{color:#d34b4b}
+.message-emoji-picker{display:flex;flex-wrap:wrap;gap:7px;padding:10px 16px;border-top:1px solid #edf0e9;background:#fff}
+.message-emoji-picker button{font-size:19px;padding:3px}
+.message-attachment{display:flex;align-items:center;gap:6px;margin-top:5px;padding:7px 9px;border-radius:8px;background:#ffffff25;color:inherit;font-size:10px}
+.message-settings-panel{position:absolute;z-index:5;right:22px;top:78px;width:230px;display:grid;gap:7px;padding:13px;border:1px solid #e5e9e0;border-radius:12px;background:#fff;box-shadow:0 12px 35px #20251b20}
+.message-thread{position:relative}
+.message-settings-panel>strong{font-size:12px;color:#293027;padding-bottom:5px}
+.message-settings-panel>button{display:flex;align-items:center;gap:8px;padding:8px;border-radius:7px;text-align:left;color:#525b4b;font-size:10px}
+.message-settings-panel>button:hover{background:#f2f4ef}
+.message-settings-panel label{display:grid;gap:6px;padding:8px 0;color:#60695a;font-size:10px}
+.message-settings-panel select,.message-request-compose input{width:100%;padding:8px;border:1px solid #e6e9e2;border-radius:7px;background:#fff;font-size:10px}
+.message-settings-panel label+button{justify-content:center;background:#293027;color:#fff}
+.message-person-result:focus-visible,.message-hover-actions button:focus-visible{outline:2px solid #839777;outline-offset:2px}
+@media(max-width:700px){.message-settings-panel{right:8px;top:62px}.message-heading-actions{gap:5px}.message-hover-actions{display:flex;position:static;margin-bottom:4px;box-shadow:none;border:0;background:transparent;padding:0}.message-hover-actions button{width:21px;height:21px}}
