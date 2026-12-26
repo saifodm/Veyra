@@ -71,7 +71,7 @@ begin
  return query
  select p.id,p.caption,p.created_at,p.author_id,pr.username,pr.display_name,pr.avatar_url,pm.storage_path,pm.media_type
  from public.posts p join public.profiles pr on pr.id=p.author_id
- left join lateral(select storage_path,media_type from public.post_media where post_id=p.id order by position limit 1) pm on true
+ left join lateral(select pm_src.storage_path,pm_src.media_type from public.post_media pm_src where pm_src.post_id=p.id order by pm_src.position limit 1) pm on true
  where p.visibility='public' and p.is_removed=false and pr.is_private=false and pr.account_status='active'
    and not public.veyra_is_blocked(auth.uid(),p.author_id)
  order by p.created_at desc limit 60;
@@ -128,6 +128,20 @@ with check(user_id=auth.uid() and exists(select 1 from public.stories s where s.
 drop policy if exists "Users update their story reactions" on public.story_reactions;
 create policy "Users update their story reactions" on public.story_reactions for update to authenticated
 using(user_id=auth.uid() and public.veyra_can_view_story(story_id)) with check(user_id=auth.uid() and public.veyra_can_view_story(story_id));
+
+create or replace function public.react_veyra_story(p_story_id uuid,p_emoji text)
+returns void language plpgsql security definer set search_path=public as $
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ if char_length(coalesce(p_emoji,''))<1 or char_length(p_emoji)>16 then raise exception 'Choose a valid reaction'; end if;
+ if not public.veyra_can_view_story(p_story_id) then raise exception 'You cannot react to this story'; end if;
+ insert into public.story_reactions(story_id,user_id,emoji)
+ values(p_story_id,auth.uid(),p_emoji)
+ on conflict(story_id,user_id) do update set emoji=excluded.emoji,created_at=now();
+end;
+$;
+revoke all on function public.react_veyra_story(uuid,text) from public;
+grant execute on function public.react_veyra_story(uuid,text) to authenticated;
 
 drop policy if exists "View story media for allowed audience" on storage.objects;
 create policy "View story media for allowed audience" on storage.objects for select to authenticated
