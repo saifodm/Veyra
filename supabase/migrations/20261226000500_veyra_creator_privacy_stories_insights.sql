@@ -228,6 +228,23 @@ $$;
 revoke all on function public.search_veyra_people(text) from public;
 grant execute on function public.search_veyra_people(text) to authenticated;
 
+-- Prevent a blocked account from continuing to send messages in an existing conversation.
+create or replace function public.prevent_blocked_veyra_message()
+returns trigger language plpgsql security definer set search_path=public as $
+begin
+ if exists(
+  select 1 from public.conversation_members cm
+  join public.blocked_users b on
+   (b.blocker_id=auth.uid() and b.blocked_id=cm.user_id)
+   or (b.blocker_id=cm.user_id and b.blocked_id=auth.uid())
+  where cm.conversation_id=new.conversation_id and cm.user_id<>auth.uid()
+ ) then raise exception 'Messaging is unavailable because one account has blocked the other'; end if;
+ return new;
+end $;
+drop trigger if exists prevent_blocked_veyra_message_trigger on public.messages;
+create trigger prevent_blocked_veyra_message_trigger before insert on public.messages
+for each row execute function public.prevent_blocked_veyra_message();
+
 create or replace function public.record_veyra_post_view(p_post_id uuid)
 returns void language plpgsql security definer set search_path=public as $$
 begin
