@@ -81,6 +81,7 @@ export default function Profile() {
 
   const isOwner = Boolean(user && profile && user.id === profile.id)
   const canSeePosts = !profile?.is_private || isOwner || followState === 'accepted'
+  const canSeeSocialLists = !profile?.is_private || isOwner || followState === 'accepted'
   const initials = useMemo(() => (profile?.display_name || profile?.username || 'V').slice(0, 1).toUpperCase(), [profile])
 
   function changeDraft(key, value) { setDraft(current => ({ ...current, [key]: value })) }
@@ -194,6 +195,7 @@ export default function Profile() {
   }
 
   async function openSocialList(kind) {
+    if (!canSeeSocialLists) return
     setSocialList(kind); setSocialUsers([]); setSocialLoading(true)
     try {
       const key = kind === 'followers' ? 'follower_id' : 'followed_id'
@@ -254,10 +256,10 @@ export default function Profile() {
     <div className="profile-main">
       <div className="profile-identity-row">
         <div className="profile-avatar-wrap"><img className="profile-avatar" src={profile.avatar_url || fallbackAvatar} alt={profile.display_name || profile.username} onError={e => { e.currentTarget.src = fallbackAvatar }}/>{isOwner && <button className="profile-avatar-edit" aria-label="Change profile photo" onClick={() => avatarInput.current?.click()}><Camera size={15}/></button>}<input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => uploadImage(e.target.files?.[0], 'avatar')}/></div>
-        <div className="profile-actions">{isOwner ? <button className="profile-secondary" onClick={() => { setEditing(v => !v); setError('') }}><Settings2 size={15}/>{editing ? 'Close editor' : 'Edit profile'}</button> : <><button className="profile-primary" onClick={toggleFollow}>{followState === 'accepted' ? <><UserCheck size={15}/> Following</> : followState === 'pending' ? <><Check size={15}/> Requested</> : <><UserPlus size={15}/> Follow</>}</button><button className="profile-secondary" onClick={openDirectMessage}><MessageCircle size={15}/> Message</button></>}</div>
+        <div className="profile-actions">{isOwner ? <button className="profile-secondary" onClick={() => { setEditing(v => !v); setError('') }}><Settings2 size={15}/>{editing ? 'Close editor' : 'Edit profile'}</button> : <><button className="profile-primary" onClick={toggleFollow}>{followState === 'accepted' ? <><UserCheck size={15}/> Following</> : followState === 'pending' ? <><Check size={15}/> Requested</> : profileFollowsViewer ? <><UserPlus size={15}/> Follow back</> : <><UserPlus size={15}/> Follow</>}</button><button className="profile-secondary" onClick={openDirectMessage}><MessageCircle size={15}/> Message</button></>}</div>
       </div>
       <div className="profile-name-block"><h1>{profile.display_name || profile.username}{profile.is_verified && <span className="profile-verified-badge" title="Verified account">✓</span>}</h1><span>@{profile.username}</span>{profile.is_private && <span className="profile-private"><Lock size={12}/> Private account</span>}</div>
-      <div className="profile-stats"><div><strong>{counts.posts}</strong><span>posts</span></div><button onClick={() => openSocialList('followers')}><strong>{counts.followers}</strong><span>followers</span></button><button onClick={() => openSocialList('following')}><strong>{counts.following}</strong><span>following</span></button></div>
+      <div className="profile-stats"><div><strong>{counts.posts}</strong><span>posts</span></div>{canSeeSocialLists ? <><button onClick={() => openSocialList('followers')}><strong>{counts.followers}</strong><span>followers</span></button><button onClick={() => openSocialList('following')}><strong>{counts.following}</strong><span>following</span></button></> : <><div className="profile-private-stat" title="Accept this follow request to reveal the list"><strong>{counts.followers}</strong><span>followers <Lock size={11}/></span></div><div className="profile-private-stat" title="Accept this follow request to reveal the list"><strong>{counts.following}</strong><span>following <Lock size={11}/></span></div></>}</div>
       {profile.bio && <p className="profile-bio">{profile.bio}</p>}
       <div className="profile-meta">{profile.location && <span><MapPin size={14}/>{profile.location}</span>}{profile.website && <a href={/^https?:\/\//i.test(profile.website) ? profile.website : 'https://' + profile.website} target="_blank" rel="noreferrer"><LinkIcon size={14}/>{profile.website.replace(/^https?:\/\//i, '')}</a>}<span><CalendarDays size={14}/> Joined {new Date(profile.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span></div>
       {notice && <div className="profile-notice"><Check size={14}/>{notice}</div>}{error && <div className="profile-error"><X size={14}/>{error}</div>}
