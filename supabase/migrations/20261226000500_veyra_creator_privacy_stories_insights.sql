@@ -72,6 +72,13 @@ with check(viewer_id=auth.uid() and exists(select 1 from public.stories s where 
  and (s.author_id=auth.uid() or (exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
  and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))))));
 
+drop policy if exists "Users react to visible stories" on public.story_reactions;
+create policy "Users react to visible stories" on public.story_reactions for insert to authenticated
+with check(user_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
+ and (s.author_id=auth.uid() or (exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
+ and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))))
+ and not exists(select 1 from public.blocked_users b where
+  (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))));
 drop policy if exists "Users update their story reactions" on public.story_reactions;
 create policy "Users update their story reactions" on public.story_reactions for update to authenticated
 using(user_id=auth.uid()) with check(user_id=auth.uid());
@@ -100,6 +107,27 @@ begin
 end $;
 revoke all on function public.review_veyra_verification(uuid,boolean) from public;
 grant execute on function public.review_veyra_verification(uuid,boolean) to authenticated;
+
+create table if not exists public.story_replies (
+ id uuid primary key default gen_random_uuid(),
+ story_id uuid not null references public.stories(id) on delete cascade,
+ sender_id uuid not null references public.profiles(id) on delete cascade,
+ body text not null check(char_length(trim(body)) between 1 and 1000),
+ created_at timestamptz not null default now()
+);
+alter table public.story_replies enable row level security;
+drop policy if exists "Story owners and reply authors read story replies" on public.story_replies;
+create policy "Story owners and reply authors read story replies" on public.story_replies for select to authenticated
+using(sender_id=auth.uid() or exists(select 1 from public.stories s where s.id=story_id and s.author_id=auth.uid()));
+drop policy if exists "Members reply to visible stories" on public.story_replies;
+create policy "Members reply to visible stories" on public.story_replies for insert to authenticated
+with check(sender_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
+ and (s.author_id=auth.uid() or (exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
+ and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))))
+ and not exists(select 1 from public.blocked_users b where
+  (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))));
+drop policy if exists "Users delete their own story replies" on public.story_replies;
+create policy "Users delete their own story replies" on public.story_replies for delete to authenticated using(sender_id=auth.uid());
 
 create table if not exists public.post_views (
   id uuid primary key default gen_random_uuid(),
@@ -279,5 +307,6 @@ using(bucket_id='veyra-stories' and owner_id=auth.uid()::text);
 do $$ begin
  if exists(select 1 from pg_publication where pubname='supabase_realtime') then
   if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='story_reactions') then alter publication supabase_realtime add table public.story_reactions; end if;
+  if not exists(select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='story_replies') then alter publication supabase_realtime add table public.story_replies; end if;
  end if;
 end $$;
