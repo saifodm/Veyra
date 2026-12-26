@@ -85,7 +85,7 @@ create policy "Users record their own story views" on public.story_views for ins
 with check(viewer_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
  and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
  and (s.audience='followers' or public.veyra_is_close_friend(s.author_id,auth.uid()))
- and not public.veyra_is_blocked(auth.uid(),s.author_id))));)
+ and not public.veyra_is_blocked(auth.uid(),s.author_id))));
 
 drop policy if exists "Users react to visible stories" on public.story_reactions;
 create policy "Users react to visible stories" on public.story_reactions for insert to authenticated
@@ -254,7 +254,18 @@ create or replace function public.record_veyra_post_view(p_post_id uuid)
 returns void language plpgsql security definer set search_path=public as $$
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
- if exists(select 1 from public.posts p where p.id=p_post_id and p.author_id<>auth.uid()) then
+ if exists(
+  select 1
+  from public.posts p
+  join public.profiles pr on pr.id=p.author_id
+  where p.id=p_post_id
+    and p.author_id<>auth.uid()
+    and p.visibility='public'
+    and p.is_removed=false
+    and pr.is_private=false
+    and pr.account_status='active'
+    and not public.veyra_is_blocked(auth.uid(),p.author_id)
+ ) then
   insert into public.post_views(post_id,viewer_id,view_day) values(p_post_id,auth.uid(),current_date)
   on conflict(post_id,viewer_id,view_day) do nothing;
  end if;
@@ -283,9 +294,9 @@ language sql stable security definer set search_path=public as $$
  from public.posts p join public.profiles pr on pr.id=p.author_id
  join public.post_media pm on pm.post_id=p.id and pm.media_type='video'
  where p.author_id<>auth.uid()
- and p.visibility='public' and not pr.is_private
- and not exists(select 1 from public.blocked_users b where
-  (b.blocker_id=auth.uid() and b.blocked_id=p.author_id) or (b.blocker_id=p.author_id and b.blocked_id=auth.uid()))
+ and p.visibility='public' and p.is_removed=false
+ and not pr.is_private and pr.account_status='active'
+ and not public.veyra_is_blocked(auth.uid(),p.author_id)
  order by p.created_at desc limit least(greatest(coalesce(p_limit,30),1),60);
 $$;
 revoke all on function public.get_veyra_reels(integer) from public;
