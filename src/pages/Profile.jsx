@@ -92,11 +92,11 @@ export default function Profile() {
     try {
       let rows = []
       if (nextTab === 'posts') {
-        const { data, error: e } = await supabase.from('posts').select('id,caption,created_at').eq('author_id', profile.id).order('created_at', { ascending: false }).limit(60)
+        const { data, error: e } = await supabase.from('posts').select('id,caption,created_at,post_media(id,storage_path,media_type,position)').eq('author_id', profile.id).order('created_at', { ascending: false }).limit(60)
         if (e) throw e
         rows = data || []
       } else if (nextTab === 'replies') {
-        const { data, error: e } = await supabase.from('comments').select('id,body,created_at,post_id').eq('author_id', profile.id).order('created_at', { ascending: false }).limit(60)
+        const { data, error: e } = await supabase.from('comments').select('id,body,created_at,post_id,posts(id,caption,post_media(id,storage_path,media_type,position))').eq('author_id', profile.id).order('created_at', { ascending: false }).limit(60)
         if (e) throw e
         rows = data || []
       } else if (nextTab === 'media') {
@@ -104,13 +104,13 @@ export default function Profile() {
         if (e) throw e
         rows = (data || []).filter(p => (p.post_media || []).length)
       } else if (nextTab === 'liked') {
-        const { data, error: e } = await supabase.from('likes').select('post_id,posts(id,caption,created_at,author_id)').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(60)
+        const { data, error: e } = await supabase.from('likes').select('post_id,posts(id,caption,created_at,author_id,post_media(id,storage_path,media_type,position))').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(60)
         if (e) throw e
         rows = (data || []).map(x => x.posts).filter(Boolean)
       } else if (nextTab === 'saved') {
         if (!isOwner) { rows = []; }
         else {
-          const { data, error: e } = await supabase.from('saved_posts').select('post_id,posts(id,caption,created_at,author_id)').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(60)
+          const { data, error: e } = await supabase.from('saved_posts').select('post_id,posts(id,caption,created_at,author_id,post_media(id,storage_path,media_type,position))').eq('user_id', profile.id).order('created_at', { ascending: false }).limit(60)
           if (e) throw e
           rows = (data || []).map(x => x.posts).filter(Boolean)
         }
@@ -119,6 +119,7 @@ export default function Profile() {
         if (e) throw e
         rows = (data || []).map(x => x.posts).filter(Boolean)
       }
+      rows = await Promise.all((rows || []).map(async row => { const postRow = row.posts || row; const mediaItem = (postRow.post_media || [])[0]; if (!mediaItem) return { ...row, preview_url: '' }; const { data: signed, error: signedError } = await supabase.storage.from('post-media').createSignedUrl(mediaItem.storage_path, 1800); return { ...row, preview_url: signedError ? '' : signed.signedUrl, preview_type: mediaItem.media_type } }))
       setPosts(rows)
     } catch (e) { setError(e.message || 'Could not load this section.') }
     finally { setTabLoading(false) }
@@ -281,7 +282,7 @@ export default function Profile() {
       </form>}
       {!canSeePosts ? <div className="profile-private-empty"><Lock size={24}/><h3>This account is private</h3><p>Follow this account to see their photos and posts.</p>{followState === 'pending' && <small>Your follow request is waiting for approval.</small>}</div> : <>
         <div className="profile-tab-bar">{tabs.filter(item => (!['liked', 'saved'].includes(item.id) || isOwner)).map(item => { const Icon = item.icon; return <button key={item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}><Icon size={15}/><span>{item.label}</span></button> })}</div>
-        {tabLoading ? <div className="profile-empty"><LoaderCircle size={22}/><p>Loading…</p></div> : shownPosts.length ? <div className="profile-post-grid">{shownPosts.map(post => { const isPost = !!post.caption || !!post.author_id; const text = post.body || post.caption || 'Shared on Veyra'; const postId = post.id || post.post_id; return <article className="profile-post-tile" key={postId} role="button" tabIndex={0} onClick={() => navigate('/post/'+postId)} onKeyDown={e => {if(e.key==='Enter'||e.key===' '){e.preventDefault();navigate('/post/'+postId)}}}><div className="profile-post-tile-art">{tab === 'replies' ? <MessageCircle size={25}/> : tab === 'liked' ? <Heart size={25}/> : tab === 'saved' ? <Bookmark size={25}/> : tab === 'tagged' ? <AtSign size={25}/> : <Grid3X3 size={25}/>}</div><p>{text}</p><small>{post.created_at ? new Date(post.created_at).toLocaleDateString() : ''}</small>{isOwner && tab === 'posts' && <button className="profile-pin-button" onClick={e => {e.stopPropagation();togglePin(post.id)}}>{pins.some(x => x.post_id === post.id) ? <><Pin size={12}/> Unpin</> : <><Pin size={12}/> Pin</>}</button>}</article> })}</div> : <div className="profile-empty"><div><Grid3X3 size={23}/></div><h3>{tab === 'posts' ? 'No posts yet' : 'Nothing here yet'}</h3><p>{tab === 'saved' && !isOwner ? 'Saved posts are only visible to the account owner.' : 'Content in this section will appear here.'}</p></div>}
+        {tabLoading ? <div className="profile-empty"><LoaderCircle size={22}/><p>Loading…</p></div> : shownPosts.length ? <div className="profile-post-grid">{shownPosts.map(post => { const isPost = !!post.caption || !!post.author_id; const text = post.body || post.caption || 'Shared on Veyra'; const postId = post.id || post.post_id; return <article className="profile-post-tile" key={postId} role="button" tabIndex={0} onClick={() => navigate('/post/'+postId)} onKeyDown={e => {if(e.key==='Enter'||e.key===' '){e.preventDefault();navigate('/post/'+postId)}}}><div className="profile-post-tile-art">{post.preview_url ? (post.preview_type==='video'?<div className="profile-tile-video"><img src={post.preview_url} alt="Post preview"/><span>▶</span></div>:<img className="profile-tile-media" src={post.preview_url} alt="Post" loading="lazy"/>) : (tab === 'replies' ? <MessageCircle size={25}/> : tab === 'liked' ? <Heart size={25}/> : tab === 'saved' ? <Bookmark size={25}/> : tab === 'tagged' ? <AtSign size={25}/> : <Grid3X3 size={25}/>)}</div><p>{text}</p><small>{post.created_at ? new Date(post.created_at).toLocaleDateString() : ''}</small>{isOwner && tab === 'posts' && <button className="profile-pin-button" onClick={e => {e.stopPropagation();togglePin(post.id)}}>{pins.some(x => x.post_id === post.id) ? <><Pin size={12}/> Unpin</> : <><Pin size={12}/> Pin</>}</button>}</article> })}</div> : <div className="profile-empty"><div><Grid3X3 size={23}/></div><h3>{tab === 'posts' ? 'No posts yet' : 'Nothing here yet'}</h3><p>{tab === 'saved' && !isOwner ? 'Saved posts are only visible to the account owner.' : 'Content in this section will appear here.'}</p></div>}
       </>}
     </div>
     {socialList && <div className="profile-modal-backdrop" onClick={() => setSocialList(null)}><section className="profile-social-modal" onClick={e => e.stopPropagation()}><header><h2>{socialList === 'followers' ? 'Followers' : 'Following'}</h2><button onClick={() => setSocialList(null)}><X size={18}/></button></header>{socialLoading ? <div className="profile-modal-empty"><LoaderCircle size={20}/> Loading…</div> : socialUsers.length ? socialUsers.map(person => <button className="profile-social-user" key={person.id} onClick={() => { setSocialList(null); navigate('/profile/' + person.username) }}><img src={person.avatar_url || fallbackAvatar} alt=""/><span><strong>{person.display_name || person.username}</strong><small>@{person.username}</small></span><ChevronRight size={16}/></button>) : <div className="profile-modal-empty"><Users size={22}/>No {socialList} yet.</div>}</section></div>}
