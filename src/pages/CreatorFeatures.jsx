@@ -80,6 +80,7 @@ export function CreatePostPage() {
 }
 
 export function PostDetailPage() {
+  const navigate=useNavigate()
   const {id}=useParams()
   const [searchParams]=useSearchParams()
   const {user}=useAuth()
