@@ -177,7 +177,9 @@ create index if not exists stories_author_expiry_idx on public.stories(author_id
 drop policy if exists "Active profiles are discoverable" on public.profiles;
 create policy "Active profiles are discoverable" on public.profiles for select to authenticated
 using (
-  not exists(select 1 from public.blocked_users b where
+  id=auth.uid()
+  or exists(select 1 from public.blocked_users b where b.blocker_id=auth.uid() and b.blocked_id=profiles.id)
+  or not exists(select 1 from public.blocked_users b where
     (b.blocker_id=auth.uid() and b.blocked_id=profiles.id)
     or (b.blocker_id=profiles.id and b.blocked_id=auth.uid()))
 );
@@ -208,6 +210,20 @@ create policy "Active stories respect account privacy" on public.stories for sel
   )
  )
 );
+
+create or replace function public.search_veyra_people(p_query text)
+returns table(id uuid,username text,display_name text,avatar_url text,is_private boolean)
+language sql stable security definer set search_path=public as $
+ select p.id,p.username,p.display_name,p.avatar_url,p.is_private
+ from public.profiles p
+ where p.id<>auth.uid() and char_length(trim(coalesce(p_query,'')))>=2
+ and (p.username ilike '%'||trim(p_query)||'%' or coalesce(p.display_name,'') ilike '%'||trim(p_query)||'%')
+ and not exists(select 1 from public.blocked_users b where
+  (b.blocker_id=auth.uid() and b.blocked_id=p.id) or (b.blocker_id=p.id and b.blocked_id=auth.uid()))
+ order by coalesce(p.display_name,p.username) limit 30;
+$;
+revoke all on function public.search_veyra_people(text) from public;
+grant execute on function public.search_veyra_people(text) to authenticated;
 
 create or replace function public.record_veyra_post_view(p_post_id uuid)
 returns void language plpgsql security definer set search_path=public as $$
