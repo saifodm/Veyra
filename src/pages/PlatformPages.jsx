@@ -85,6 +85,7 @@ export function MessagesPage() {
  async function loadRequests(){const {data,error:e}=await supabase.rpc('list_veyra_message_requests');if(e)setError(e.message);else setRequests(data||[])}
  async function loadMessages(id=active){
   if(!id)return
+  await supabase.rpc('purge_veyra_expired_messages',{p_conversation_id:id})
   const {data,error:e}=await supabase.from('messages').select('id,body,sender_id,created_at,read_at,edited_at,reply_to,attachment_path,attachment_type,attachment_name,expires_at').eq('conversation_id',id).order('created_at')
   if(e){setError(e.message);return}
   const visible=(data||[]).filter(m=>!m.expires_at||new Date(m.expires_at)>new Date())
@@ -104,6 +105,7 @@ export function MessagesPage() {
   return()=>{alive=false;if(chatChannel.current===channel)chatChannel.current=null;if(channel)supabase.removeChannel(channel)}
  },[active,user.id])
  useEffect(()=>{if(!active)return;const channel=supabase.channel('veyra-chat-expiry-'+active).on('postgres_changes',{event:'*',schema:'public',table:'messages',filter:'conversation_id=eq.'+active},()=>loadMessages(active)).subscribe();return()=>supabase.removeChannel(channel)},[active])
+ useEffect(()=>{if(!active)return;const timer=setInterval(()=>loadMessages(active),30000);return()=>clearInterval(timer)},[active])
  async function findPeople(value){setSearch(value);if(value.trim().length<2){setPeople([]);return}const {data,error:e}=await supabase.rpc('list_veyra_messageable_people',{p_query:value});if(e)setError(e.message);else setPeople(data||[])}
  async function sendRequest(event){event.preventDefault();if(!selectedPerson||!requestText.trim())return;setBusy(true);setError('');const {data,error:e}=await supabase.rpc('send_veyra_message_request',{p_recipient_id:selectedPerson.id,p_body:requestText.trim()});if(e)setError(e.message);else if(data?.kind==='conversation'){setActive(data.conversation_id);await loadConversations();setNotice('Message sent.')}else setNotice('Message request sent. It will appear in their Requests folder.');setRequestText('');setSelectedPerson(null);setSearch('');setPeople([]);setBusy(false)}
  async function respond(request,accept){setBusy(true);const {data,error:e}=await supabase.rpc('respond_veyra_message_request',{p_request_id:request.id,p_accept:accept});if(e)setError(e.message);else{setRequests(items=>items.filter(x=>x.id!==request.id));if(accept){setActive(data);await loadConversations();setNotice('Request accepted. You can now reply.')}}setBusy(false)}
