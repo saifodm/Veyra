@@ -62,7 +62,7 @@ export default function Profile() {
         supabase.from('follows').select('follower_id', { count: 'exact', head: true }).eq('followed_id', person.id).eq('status', 'accepted'),
         supabase.from('follows').select('followed_id', { count: 'exact', head: true }).eq('follower_id', person.id).eq('status', 'accepted'),
         person.id === user.id ? Promise.resolve({ data: null }) : supabase.from('follows').select('status').eq('follower_id', user.id).eq('followed_id', person.id).maybeSingle(),
-        person.id === user.id ? Promise.resolve({ data: null }) : supabase.from('follows').select('status').eq('follower_id', person.id).eq('followed_id', user.id).eq('status','accepted').maybeSingle(),
+        person.id === user.id ? Promise.resolve({ data: null }) : supabase.from('follows').select('status').eq('follower_id', person.id).eq('followed_id', user.id).maybeSingle(),
         supabase.from('profile_pins').select('post_id,position').eq('profile_id', person.id).order('position'),
         supabase.from('profile_highlights').select('id,title,image_url,created_at').eq('profile_id', person.id).order('created_at', { ascending: false })
       ])
