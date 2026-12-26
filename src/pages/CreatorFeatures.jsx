@@ -82,20 +82,56 @@ export function CreatePostPage() {
 export function PostDetailPage() {
   const {id}=useParams()
   const {user}=useAuth()
-  const [post,setPost]=useState(null),[author,setAuthor]=useState(null),[media,setMedia]=useState([]),[urls,setUrls]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState('')
+  const [post,setPost]=useState(null),[author,setAuthor]=useState(null),[urls,setUrls]=useState([]),[comments,setComments]=useState([]),[liked,setLiked]=useState(false),[likeCount,setLikeCount]=useState(0),[commentText,setCommentText]=useState(''),[replyTo,setReplyTo]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('')
+  async function loadComments(){
+    const {data,error:e}=await supabase.from('comments').select('id,body,author_id,parent_id,created_at,profiles!comments_author_id_fkey(username,display_name,avatar_url)').eq('post_id',id).order('created_at',{ascending:true}).limit(200)
+    if(e){setError(e.message);return}
+    setComments(data||[])
+  }
   useEffect(()=>{let alive=true;async function load(){
-    setLoading(true);const {data,error:e}=await supabase.from('posts').select('id,author_id,caption,created_at,visibility,post_media(id,storage_path,media_type,position)').eq('id',id).single()
+    setLoading(true);setError('')
+    const {data,error:e}=await supabase.from('posts').select('id,author_id,caption,created_at,visibility,post_media(id,storage_path,media_type,position)').eq('id',id).single()
     if(e){if(alive){setError(e.message);setLoading(false)}return}
-    const [{data:person,error:pe},{data:items,error:me}]=await Promise.all([supabase.from('profiles').select('id,username,display_name,avatar_url').eq('id',data.author_id).single(),Promise.resolve({data:data.post_media||[],error:null})])
+    const [{data:person,error:pe},{count, error:le},{data:myLike,error:me}]=await Promise.all([
+      supabase.from('profiles').select('id,username,display_name,avatar_url').eq('id',data.author_id).single(),
+      supabase.from('likes').select('*',{count:'exact',head:true}).eq('post_id',id),
+      supabase.from('likes').select('post_id').eq('post_id',id).eq('user_id',user.id).maybeSingle()
+    ])
     if(!alive)return
     if(pe){setError(pe.message);setLoading(false);return}
-    setPost(data);setAuthor(person);setMedia(items||[])
-    const signed=await Promise.all((items||[]).sort((a,b)=>a.position-b.position).map(async item=>{const {data:link,error:se}=await supabase.storage.from('post-media').createSignedUrl(item.storage_path,3600);return se?null:{...item,url:link.signedUrl}}))
-    if(alive){setUrls(signed.filter(Boolean));setLoading(false)}
-  }load();return()=>{alive=false}},[id])
+    if(le)setError(le.message);if(me)setError(me.message)
+    setPost(data);setAuthor(person);setLikeCount(count||0);setLiked(!!myLike)
+    const signed=await Promise.all((data.post_media||[]).sort((a,b)=>a.position-b.position).map(async item=>{const {data:link,error:se}=await supabase.storage.from('post-media').createSignedUrl(item.storage_path,3600);return se?null:{...item,url:link.signedUrl}}))
+    if(alive){setUrls(signed.filter(Boolean));await loadComments();if(alive)setLoading(false)}
+  }load();return()=>{alive=false}},[id,user?.id])
+  async function toggleLike(){
+    if(!user)return
+    const next=!liked;setLiked(next);setLikeCount(n=>Math.max(0,n+(next?1:-1)))
+    const result=next?await supabase.from('likes').insert({post_id:id,user_id:user.id}):await supabase.from('likes').delete().eq('post_id',id).eq('user_id',user.id)
+    if(result.error){setLiked(!next);setLikeCount(n=>Math.max(0,n+(next?-1:1)));setError(result.error.message)}
+  }
+  async function sendComment(event){
+    event.preventDefault();if(!commentText.trim())return
+    setBusy(true);setError('')
+    const {error:e}=await supabase.from('comments').insert({post_id:id,author_id:user.id,body:commentText.trim(),parent_id:replyTo?.id||null})
+    if(e)setError(e.message);else{setCommentText('');setReplyTo(null);await loadComments()}
+    setBusy(false)
+  }
   if(loading)return <div className="platform-empty">Loading post…</div>
-  if(error||!post)return <section className="platform-page"><p className="platform-error">{error||'Post not found.'}</p><Link to="/profile">Back to profile</Link></section>
-  return <section className="platform-page post-detail-page"><Link to={'/profile/'+(author?.username||'')} className="post-detail-back">← Back to profile</Link><article className="post-detail-card"><header>{author?.avatar_url?<img src={author.avatar_url} alt=""/>:<span><Users size={18}/></span>}<div><strong>{author?.display_name||author?.username}</strong><small>@{author?.username} · {new Date(post.created_at).toLocaleDateString()}</small></div></header>{urls.map(item=>item.media_type==='video'?<video key={item.id} src={item.url} controls playsInline/>:<img key={item.id} src={item.url} alt="Post media"/>)}{post.caption&&<p>{post.caption}</p>}</article></section>
+  if(error&&!post)return <section className="platform-page"><p className="platform-error">{error}</p><Link to="/profile">Back to profile</Link></section>
+  if(!post)return null
+  const topComments=comments.filter(c=>!c.parent_id)
+  return <section className="platform-page post-detail-page"><Link to={'/profile/'+(author?.username||'')} className="post-detail-back">← Back to profile</Link><article className="post-detail-card">
+    <header>{author?.avatar_url?<img src={author.avatar_url} alt=""/>:<span><Users size={18}/></span>}<div><strong>{author?.display_name||author?.username}</strong><small>@{author?.username} · {new Date(post.created_at).toLocaleDateString()}</small></div></header>
+    {urls.map(item=>item.media_type==='video'?<video key={item.id} src={item.url} controls playsInline/>:<img key={item.id} src={item.url} alt="Post media"/>)}
+    {post.caption&&<p>{post.caption}</p>}
+    <div className="post-detail-actions"><button type="button" className={liked?'is-liked':''} onClick={toggleLike}><Heart size={20} fill={liked?'currentColor':'none'}/> {liked?'Liked':'Like'}</button><span>{likeCount} {likeCount===1?'like':'likes'}</span><button type="button" onClick={()=>document.getElementById('post-comment-input')?.focus()}><MessageCircle size={19}/> Comment</button></div>
+    <section className="post-detail-comments"><h3>Comments · {comments.length}</h3>
+      {topComments.length===0?<p className="post-no-comments">No comments yet. Start the conversation.</p>:topComments.map(comment=><div className="post-comment-thread" key={comment.id}><div className="post-comment"><span className="post-comment-avatar">{comment.profiles?.avatar_url?<img src={comment.profiles.avatar_url} alt=""/>:<Users size={15}/>}</span><div><p><strong>{comment.profiles?.display_name||comment.profiles?.username||'Veyra member'}</strong> {comment.body}</p><small>{new Date(comment.created_at).toLocaleString()}</small><button type="button" onClick={()=>setReplyTo(comment)}>Reply</button></div></div>{comments.filter(reply=>reply.parent_id===comment.id).map(reply=><div className="post-comment post-comment-reply" key={reply.id}><span className="post-comment-avatar">{reply.profiles?.avatar_url?<img src={reply.profiles.avatar_url} alt=""/>:<Users size={15}/>}</span><div><p><strong>{reply.profiles?.display_name||reply.profiles?.username||'Veyra member'}</strong> {reply.body}</p><small>{new Date(reply.created_at).toLocaleString()}</small></div></div>)}</div>)}
+    </section>
+    <form className="post-comment-form" onSubmit={sendComment}>{replyTo&&<div className="post-replying-to">Replying to {replyTo.profiles?.username||'comment'} <button type="button" onClick={()=>setReplyTo(null)}>Cancel</button></div>}<input id="post-comment-input" value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder={replyTo?'Write a reply…':'Add a comment…'} maxLength={2200}/><button disabled={busy||!commentText.trim()}>{busy?'Posting…':'Post'}</button></form>
+    {error&&<p className="platform-error post-detail-error">{error}</p>}
+  </article></section>
 }
 
 export function ReelsPage() {
