@@ -46,7 +46,7 @@ export function CreatePostPage() {
   const [error,setError]=useState('')
   useEffect(()=>{if(!file){setPreview('');return}const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url)},[file])
   const hashtagPrefix=hashtags.split(/[\\s,]+/).pop()?.replace(/^#/,'').toLowerCase()||''
-  useEffect(()=>{let active=true;if(!hashtagPrefix){setHashtagSuggestions([]);return}const timer=setTimeout(async()=>{const {data,error}=await supabase.from('posts').select('hashtags').limit(1000);if(!active||error)return;const counts=new Map();(data||[]).forEach(row=>(row.hashtags||[]).forEach(tag=>{const key=String(tag).toLowerCase();if(key.startsWith(hashtagPrefix))counts.set(key,(counts.get(key)||0)+1)}));setHashtagSuggestions([...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,8).map(([tag,count])=>({tag,count})))},180);return()=>{active=false;clearTimeout(timer)}},[hashtagPrefix])
+  useEffect(()=>{let active=true;if(!hashtagPrefix){setHashtagSuggestions([]);return}const timer=setTimeout(async()=>{const {data,error}=await supabase.rpc('get_veyra_hashtag_suggestions',{p_prefix:hashtagPrefix});if(!active||error)return;setHashtagSuggestions((data||[]).map(row=>({tag:row.tag,count:Number(row.usage_count||0)})))},180);return()=>{active=false;clearTimeout(timer)}},[hashtagPrefix])
   function chooseHashtag(tag){const parts=hashtags.split(/([\\s,]+)/);let index=parts.length-1;while(index>=0&&/^[\\s,]+$/.test(parts[index]))index--;parts[index]='#'+tag;setHashtags(parts.join('')+' ');setShowHashtagSuggestions(false)}
   async function publish(event){
     event.preventDefault()
