@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { BarChart3, BadgeCheck, Shield, Users, UserPlus, UserMinus, Upload, Play, Heart, MessageCircle, Eye, Lock, X, CheckCircle2, AlertCircle, RefreshCw, Film } from 'lucide-react'
+import { BarChart3, BadgeCheck, Shield, Users, UserPlus, UserMinus, Upload, Play, Heart, MessageCircle, Eye, Lock, X, CheckCircle2, AlertCircle, RefreshCw, Film, Image as ImageIcon } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 
