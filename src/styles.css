@@ -687,3 +687,9 @@
 .post-liker-row strong{font-size:11px}
 .post-liker-row small{font-size:9px;color:#92998c}
 .post-likers-modal>.post-no-comments{padding:15px}
+
+.platform-notice-actor,.platform-notice-message{display:block;width:100%;padding:0;border:0;background:transparent;text-align:left;cursor:pointer}
+.platform-notice-actor strong{font-size:10px;font-weight:650;color:#343b30}
+.platform-notice-actor:hover strong{text-decoration:underline}
+.platform-notice-message small{font-size:9px;color:#92988c}
+.platform-notice-message:hover small{color:#59664f}
