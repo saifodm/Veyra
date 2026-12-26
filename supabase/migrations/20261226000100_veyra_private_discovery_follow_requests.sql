@@ -1,6 +1,7 @@
 -- Veyra 2.1: searchable private profiles, reliable follow requests and Instagram-style first-message requests.
 -- Private accounts remain discoverable; their posts remain protected by the existing posts RLS policy.
 drop policy if exists "Profiles are readable according to privacy" on public.profiles;
+drop policy if exists "Active profiles are discoverable" on public.profiles;
 create policy "Active profiles are discoverable" on public.profiles
 for select to authenticated
 using (true);
