@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BarChart3, BadgeCheck, Shield, Users, UserPlus, UserMinus, Upload, Play, Heart, MessageCircle, Eye, Lock, X, CheckCircle2, AlertCircle, RefreshCw, Film } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
@@ -32,39 +32,70 @@ export function PostInsightsPage() {
 }
 
 export function CreatePostPage() {
-  const {user}=useAuth()
+  const {user,profile}=useAuth()
+  const navigate=useNavigate()
   const [caption,setCaption]=useState('')
   const [visibility,setVisibility]=useState('public')
   const [file,setFile]=useState(null)
   const [preview,setPreview]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  const [notice,setNotice]=useState('')
   useEffect(()=>{if(!file){setPreview('');return}const url=URL.createObjectURL(file);setPreview(url);return()=>URL.revokeObjectURL(url)},[file])
   async function publish(event){
     event.preventDefault()
     if(!caption.trim()&&!file){setError('Add a caption or choose a photo/video.');return}
     if(file&&!['image/jpeg','image/png','image/webp','video/mp4','video/webm'].includes(file.type)){setError('Choose a JPG, PNG, WebP, MP4 or WebM file.');return}
     if(file&&file.size>100*1024*1024){setError('Media must be 100 MB or smaller.');return}
-    setBusy(true);setError('');setNotice('')
-    let path=null,postId=null
+    setBusy(true);setError('')
+    let path=null
     if(file){const ext=(file.name.split('.').pop()||'bin').toLowerCase();path=user.id+'/'+crypto.randomUUID()+'.'+ext;const {error:uploadError}=await supabase.storage.from('post-media').upload(path,file,{contentType:file.type});if(uploadError){setError('Media upload failed: '+uploadError.message);setBusy(false);return}}
     const {data:post,error:postError}=await supabase.from('posts').insert({author_id:user.id,caption:caption.trim(),visibility}).select('id').single()
     if(postError){if(path)await supabase.storage.from('post-media').remove([path]);setError('Creating the post record failed: '+postError.message);setBusy(false);return}
-    postId=post.id
-    if(file){const {error:mediaError}=await supabase.from('post_media').insert({post_id:postId,storage_path:path,media_type:file.type.startsWith('video/')?'video':'image',position:0});if(mediaError){await supabase.from('posts').delete().eq('id',postId);await supabase.storage.from('post-media').remove([path]);setError('Attaching the media failed: '+mediaError.message);setBusy(false);return}}
-    setCaption('');setFile(null);setNotice('Your post has been published.');setBusy(false)
+    if(file){const {error:mediaError}=await supabase.from('post_media').insert({post_id:post.id,storage_path:path,media_type:file.type.startsWith('video/')?'video':'image',position:0});if(mediaError){await supabase.from('posts').delete().eq('id',post.id);await supabase.storage.from('post-media').remove([path]);setError('Attaching the media failed: '+mediaError.message);setBusy(false);return}}
+    navigate('/post/'+post.id,{replace:true})
   }
-  return <Shell eyebrow="SHARE SOMETHING" title="Create a post" description="Share a photo, video or a thought with your Veyra community.">
-    <form className="creator-form create-post-form" onSubmit={publish}>
-      <label>Photo or video<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={e=>setFile(e.target.files?.[0]||null)}/></label>
-      {preview&&<div className="create-post-preview">{file?.type.startsWith('video/')?<video src={preview} controls/>:<img src={preview} alt="Post preview"/>}</div>}
-      <label>Caption<textarea value={caption} onChange={e=>setCaption(e.target.value)} maxLength={2200} placeholder="Write a caption…"/></label>
-      <label>Who can see this post?<select value={visibility} onChange={e=>setVisibility(e.target.value)}><option value="public">Everyone · Public</option><option value="followers">Followers</option></select></label>
-      {error&&<p className="platform-error">{error}</p>}{notice&&<p className="creator-success"><CheckCircle2 size={16}/>{notice}</p>}
-      <button disabled={busy}>{busy?'Publishing…':'Share post'}</button>
+  return <section className="platform-page create-post-page">
+    <div className="create-post-heading"><span className="eyebrow">NEW POST</span><h1>Create a post</h1><p>Share a moment with your Veyra community.</p></div>
+    <form className="instagram-create-form" onSubmit={publish}>
+      <div className="instagram-create-top"><strong>New post</strong><button disabled={busy}>{busy?'Sharing…':'Share'}</button></div>
+      <div className="instagram-create-layout">
+        <label className="instagram-upload-stage">
+          {preview?(file?.type.startsWith('video/')?<video src={preview} controls/>:<img src={preview} alt="Your post preview"/>):<span className="instagram-upload-empty"><ImageIcon size={48}/><strong>Drag photos and videos here</strong><small>Share your favorite moments</small><i>Choose from computer</i></span>}
+          <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={e=>setFile(e.target.files?.[0]||null)}/>
+          {preview&&<span className="instagram-change-media">Change media<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={e=>setFile(e.target.files?.[0]||null)}/></span>}
+        </label>
+        <div className="instagram-create-details">
+          <div className="instagram-create-author"><span>{profile?.avatar_url?<img src={profile.avatar_url} alt=""/>:<Users size={19}/>}</span><strong>{profile?.username?'@'+profile.username:'Your profile'}</strong></div>
+          <textarea value={caption} onChange={e=>setCaption(e.target.value)} maxLength={2200} placeholder="Write a caption…"/>
+          <small className="instagram-caption-count">{caption.length}/2,200</small>
+          <label className="instagram-audience-label">Who can see your post?</label>
+          <select value={visibility} onChange={e=>setVisibility(e.target.value)}><option value="public">Everyone · Public</option><option value="followers">Followers</option></select>
+          {error&&<p className="platform-error">{error}</p>}
+          <p className="instagram-create-tip">Your post will appear on your profile after you share it.</p>
+          <button className="instagram-mobile-share" disabled={busy}>{busy?'Sharing…':'Share post'}</button>
+        </div>
+      </div>
     </form>
-  </Shell>
+  </section>
+}
+
+export function PostDetailPage() {
+  const {id}=useParams()
+  const {user}=useAuth()
+  const [post,setPost]=useState(null),[author,setAuthor]=useState(null),[media,setMedia]=useState([]),[urls,setUrls]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState('')
+  useEffect(()=>{let alive=true;async function load(){
+    setLoading(true);const {data,error:e}=await supabase.from('posts').select('id,author_id,caption,created_at,visibility,post_media(id,storage_path,media_type,position)').eq('id',id).single()
+    if(e){if(alive){setError(e.message);setLoading(false)}return}
+    const [{data:person,error:pe},{data:items,error:me}]=await Promise.all([supabase.from('profiles').select('id,username,display_name,avatar_url').eq('id',data.author_id).single(),Promise.resolve({data:data.post_media||[],error:null})])
+    if(!alive)return
+    if(pe){setError(pe.message);setLoading(false);return}
+    setPost(data);setAuthor(person);setMedia(items||[])
+    const signed=await Promise.all((items||[]).sort((a,b)=>a.position-b.position).map(async item=>{const {data:link,error:se}=await supabase.storage.from('post-media').createSignedUrl(item.storage_path,3600);return se?null:{...item,url:link.signedUrl}}))
+    if(alive){setUrls(signed.filter(Boolean));setLoading(false)}
+  }load();return()=>{alive=false}},[id])
+  if(loading)return <div className="platform-empty">Loading post…</div>
+  if(error||!post)return <section className="platform-page"><p className="platform-error">{error||'Post not found.'}</p><Link to="/profile">Back to profile</Link></section>
+  return <section className="platform-page post-detail-page"><Link to={'/profile/'+(author?.username||'')} className="post-detail-back">← Back to profile</Link><article className="post-detail-card"><header>{author?.avatar_url?<img src={author.avatar_url} alt=""/>:<span><Users size={18}/></span>}<div><strong>{author?.display_name||author?.username}</strong><small>@{author?.username} · {new Date(post.created_at).toLocaleDateString()}</small></div></header>{urls.map(item=>item.media_type==='video'?<video key={item.id} src={item.url} controls playsInline/>:<img key={item.id} src={item.url} alt="Post media"/>)}{post.caption&&<p>{post.caption}</p>}</article></section>
 }
 
 export function ReelsPage() {
