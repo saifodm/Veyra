@@ -172,9 +172,7 @@ export default function Profile() {
   async function openDirectMessage() {
     if (!profile || !user) return
     try {
-      const {data,error:e}=await supabase.rpc('start_veyra_conversation',{p_other_user_id:profile.id})
-      if(e) throw e
-      navigate('/messages?conversation='+data)
+      navigate('/messages?to='+profile.id)
     } catch(e) { setError(e.message || 'Messaging is not available yet.') }
   }
 
@@ -188,7 +186,7 @@ export default function Profile() {
         setFollowState(null); setCounts(c => ({ ...c, followers: Math.max(0, c.followers - (followState === 'accepted' ? 1 : 0)) }))
       } else {
         const status = profile.is_private ? 'pending' : 'accepted'
-        const { error: insertError } = await supabase.from('follows').insert({ follower_id: user.id, followed_id: profile.id, status })
+        const { error: insertError } = await supabase.rpc('request_veyra_follow', { p_followed_id: profile.id })
         if (insertError) throw insertError
         setFollowState(status); if (status === 'accepted') setCounts(c => ({ ...c, followers: c.followers + 1 }))
       }
@@ -256,7 +254,7 @@ export default function Profile() {
     <div className="profile-main">
       <div className="profile-identity-row">
         <div className="profile-avatar-wrap"><img className="profile-avatar" src={profile.avatar_url || fallbackAvatar} alt={profile.display_name || profile.username} onError={e => { e.currentTarget.src = fallbackAvatar }}/>{isOwner && <button className="profile-avatar-edit" aria-label="Change profile photo" onClick={() => avatarInput.current?.click()}><Camera size={15}/></button>}<input ref={avatarInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => uploadImage(e.target.files?.[0], 'avatar')}/></div>
-        <div className="profile-actions">{isOwner ? <button className="profile-secondary" onClick={() => { setEditing(v => !v); setError('') }}><Settings2 size={15}/>{editing ? 'Close editor' : 'Edit profile'}</button> : <><button className="profile-primary" onClick={toggleFollow}>{followState === 'accepted' ? <><UserCheck size={15}/> Following</> : followState === 'pending' ? <><Check size={15}/> Requested</> : <><UserPlus size={15}/> Follow</>}</button>{followState === 'accepted' && (!profile.is_private || profileFollowsViewer) && <button className="profile-secondary" onClick={openDirectMessage}><MessageCircle size={15}/> Message</button>}</>}</div>
+        <div className="profile-actions">{isOwner ? <button className="profile-secondary" onClick={() => { setEditing(v => !v); setError('') }}><Settings2 size={15}/>{editing ? 'Close editor' : 'Edit profile'}</button> : <><button className="profile-primary" onClick={toggleFollow}>{followState === 'accepted' ? <><UserCheck size={15}/> Following</> : followState === 'pending' ? <><Check size={15}/> Requested</> : <><UserPlus size={15}/> Follow</>}</button><button className="profile-secondary" onClick={openDirectMessage}><MessageCircle size={15}/> Message</button></>}</div>
       </div>
       <div className="profile-name-block"><h1>{profile.display_name || profile.username}{profile.is_verified && <span className="profile-verified-badge" title="Verified account">✓</span>}</h1><span>@{profile.username}</span>{profile.is_private && <span className="profile-private"><Lock size={12}/> Private account</span>}</div>
       <div className="profile-stats"><div><strong>{counts.posts}</strong><span>posts</span></div><button onClick={() => openSocialList('followers')}><strong>{counts.followers}</strong><span>followers</span></button><button onClick={() => openSocialList('following')}><strong>{counts.following}</strong><span>following</span></button></div>
@@ -279,7 +277,7 @@ export default function Profile() {
         </div>
         <div className="profile-edit-footer"><span>{draft.bio.length}/160</span><button type="submit" className="profile-primary" disabled={saving}>{saving ? 'Saving…' : <><Check size={15}/> Save changes</>}</button></div>
       </form>}
-      {!canSeePosts ? <div className="profile-private-empty"><Lock size={24}/><h3>This account is private</h3><p>Follow this account to see their photos and posts.</p></div> : <>
+      {!canSeePosts ? <div className="profile-private-empty"><Lock size={24}/><h3>This account is private</h3><p>Follow this account to see their photos and posts.</p>{followState === 'pending' && <small>Your follow request is waiting for approval.</small>}</div> : <>
         <div className="profile-tab-bar">{tabs.filter(item => (!['liked', 'saved'].includes(item.id) || isOwner)).map(item => { const Icon = item.icon; return <button key={item.id} className={tab === item.id ? 'active' : ''} onClick={() => setTab(item.id)}><Icon size={15}/><span>{item.label}</span></button> })}</div>
         {tabLoading ? <div className="profile-empty"><LoaderCircle size={22}/><p>Loading…</p></div> : shownPosts.length ? <div className="profile-post-grid">{shownPosts.map(post => { const isPost = !!post.caption || !!post.author_id; const text = post.body || post.caption || 'Shared on Veyra'; const postId = post.id || post.post_id; return <article className="profile-post-tile" key={postId}><div className="profile-post-tile-art">{tab === 'replies' ? <MessageCircle size={25}/> : tab === 'liked' ? <Heart size={25}/> : tab === 'saved' ? <Bookmark size={25}/> : tab === 'tagged' ? <AtSign size={25}/> : <Grid3X3 size={25}/>}</div><p>{text}</p><small>{post.created_at ? new Date(post.created_at).toLocaleDateString() : ''}</small>{isOwner && tab === 'posts' && <button className="profile-pin-button" onClick={() => togglePin(post.id)}>{pins.some(x => x.post_id === post.id) ? <><Pin size={12}/> Unpin</> : <><Pin size={12}/> Pin</>}</button>}</article> })}</div> : <div className="profile-empty"><div><Grid3X3 size={23}/></div><h3>{tab === 'posts' ? 'No posts yet' : 'Nothing here yet'}</h3><p>{tab === 'saved' && !isOwner ? 'Saved posts are only visible to the account owner.' : 'Content in this section will appear here.'}</p></div>}
       </>}
