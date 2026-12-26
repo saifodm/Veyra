@@ -1,4 +1,13 @@
 -- Veyra: create inbox notifications from database events, not only from UI actions.
+-- Ensure the notification type used for comment replies is accepted,
+-- even when an earlier optional migration was not applied yet.
+alter table public.veyra_notifications
+  drop constraint if exists veyra_notifications_type_check;
+alter table public.veyra_notifications
+  add constraint veyra_notifications_type_check
+  check(type in ('like','comment','reply','follow','mention','report','staff','story_reaction'));
+
+
 -- This covers post likes, comments, comment replies, comment likes, follows,
 -- story replies and story reactions. Self-notifications are always suppressed.
 
