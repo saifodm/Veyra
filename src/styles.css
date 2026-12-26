@@ -415,3 +415,11 @@
 .message-delete-menu button{padding:8px 10px;border-radius:7px;text-align:left;color:#424a3e;font-size:11px;white-space:nowrap}
 .message-delete-menu button:hover{background:#f1f4ed}
 .message-delete-menu button:first-child{color:#c23d3d}
+
+
+.message-recording-wave{display:flex;align-items:center;gap:10px;flex:1;min-width:0;height:36px;padding:0 8px;color:#c94c4c}
+.message-recording-dot{width:7px;height:7px;flex:none;border-radius:50%;background:#df4f4f;box-shadow:0 0 0 4px #df4f4f20;animation:veyra-recording-pulse 1.1s ease-in-out infinite}
+.message-recording-levels{display:flex;align-items:center;justify-content:space-between;gap:2px;flex:1;height:30px;min-width:0}
+.message-recording-levels i{display:block;width:3px;min-height:2px;max-height:22px;border-radius:4px;background:#d75a5a;transition:height 65ms linear}
+.message-recording-wave small{font-size:10px;font-weight:600;white-space:nowrap;color:#a94a4a}
+@keyframes veyra-recording-pulse{50%{opacity:.35;box-shadow:0 0 0 7px #df4f4f08}}
