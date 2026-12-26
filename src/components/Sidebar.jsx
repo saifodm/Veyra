@@ -12,7 +12,7 @@ const links = [
 export default function Sidebar({ role }) {
   const {user}=useAuth()
   const [unread,setUnread]=useState(0)
-  useEffect(()=>{if(!user?.id)return;const load=async()=>{const {count}=await supabase.from('veyra_notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).eq('is_read',false);setUnread(count||0)};load();const channel=supabase.channel('sidebar-notification-count-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'veyra_notifications',filter:'user_id=eq.'+user.id},load).subscribe();return()=>supabase.removeChannel(channel)},[user?.id])
+  useEffect(()=>{if(!user?.id)return;let alive=true;const load=async()=>{const {count,error}=await supabase.from('veyra_notifications').select('id',{count:'exact',head:true}).eq('user_id',user.id).eq('is_read',false);if(alive&&!error)setUnread(count||0)};load();const channel=supabase.channel('sidebar-notification-count-'+user.id).on('postgres_changes',{event:'*',schema:'public',table:'veyra_notifications',filter:'user_id=eq.'+user.id},load).subscribe(()=>load());const poll=setInterval(load,5000);return()=>{alive=false;clearInterval(poll);supabase.removeChannel(channel)}},[user?.id])
   return <aside className="sidebar">
     <NavLink to="/" className="brand"><span className="brand-mark"><Feather size={19}/></span><span>veyra</span></NavLink>
     <nav className="nav-links">{links.map(([Icon, label, to]) =>
