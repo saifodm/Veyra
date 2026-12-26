@@ -77,7 +77,8 @@ export function MessagesPage() {
 export function SettingsPage() {
  const {user,role}=useAuth()
  const staff=['owner','admin','moderator'].includes(role),canEdit=role==='owner'||role==='admin'
- const [prefs,setPrefs]=useState({show_online:true,sound_enabled:true,sound_name:'soft',home_layout:{trending:true,suggestions:true,activity:true}})\n const [privateProfile,setPrivateProfile]=useState(false)
+ const [prefs,setPrefs]=useState({show_online:true,sound_enabled:true,sound_name:'soft',home_layout:{trending:true,suggestions:true,activity:true}})
+ const [privateProfile,setPrivateProfile]=useState(false)
  const [values,setValues]=useState({maintenance_mode:false,registration_enabled:true,max_upload_mb:20,announcement:''})
  const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const [personQuery,setPersonQuery]=useState(''),[people,setPeople]=useState([]),[recipient,setRecipient]=useState(''),[duration,setDuration]=useState('1')
