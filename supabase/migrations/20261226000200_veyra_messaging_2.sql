@@ -50,7 +50,7 @@ drop policy if exists "Users read own conversation settings" on public.conversat
 create policy "Users read own conversation settings" on public.conversation_user_settings for select using(user_id=auth.uid());
 drop policy if exists "Users manage own conversation settings" on public.conversation_user_settings;
 create policy "Users manage own conversation settings" on public.conversation_user_settings for all using (
- user_id=auth.uid() and exists(select 1 from public.conversation_members cm where cm.conversation_id=conversation_id and cm.user_id=auth.uid())
+ user_id=auth.uid() and exists(select 1 from public.conversation_members cm where cm.conversation_id=conversation_user_settings.conversation_id and cm.user_id=auth.uid())
 ) with check (
  user_id=auth.uid() and exists(select 1 from public.conversation_members cm where cm.conversation_id=conversation_id and cm.user_id=auth.uid())
 );
