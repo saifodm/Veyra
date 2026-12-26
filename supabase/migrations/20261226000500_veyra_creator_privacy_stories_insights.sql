@@ -61,6 +61,44 @@ with check(user_id=auth.uid() and exists(select 1 from public.stories s where s.
 drop policy if exists "Users remove own story reactions" on public.story_reactions;
 create policy "Users remove own story reactions" on public.story_reactions for delete to authenticated using(user_id=auth.uid());
 
+drop policy if exists "Story owners read story views" on public.story_views;
+create policy "Story owners read story views" on public.story_views for select to authenticated
+using(exists(select 1 from public.stories s where s.id=story_id and s.author_id=auth.uid()));
+drop policy if exists "Users record their own story views" on public.story_views;
+create policy "Users record their own story views" on public.story_views for insert to authenticated
+with check(viewer_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
+ and (s.author_id=auth.uid() or (exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
+ and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))))));
+
+drop policy if exists "Users update their story reactions" on public.story_reactions;
+create policy "Users update their story reactions" on public.story_reactions for update to authenticated
+using(user_id=auth.uid()) with check(user_id=auth.uid());
+
+drop policy if exists "View story media for allowed audience" on storage.objects;
+create policy "View story media for allowed audience" on storage.objects for select to authenticated
+using(bucket_id='veyra-stories' and exists(
+ select 1 from public.stories s where s.media_path=name and s.expires_at>now()
+ and (s.author_id=auth.uid() or (
+  exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
+  and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))
+ ))
+));
+
+create or replace function public.review_veyra_verification(p_request_id uuid,p_approve boolean)
+returns void language plpgsql security definer set search_path=public as $
+declare target_id uuid;
+begin
+ if auth.uid() is null or not exists(select 1 from public.profiles where id=auth.uid() and role in ('owner','admin')) then
+  raise exception 'Owner or Admin access required';
+ end if;
+ select user_id into target_id from public.verification_requests where id=p_request_id and status='pending' for update;
+ if not found then raise exception 'Pending verification request not found'; end if;
+ update public.verification_requests set status=case when p_approve then 'approved' else 'rejected' end,reviewed_at=now() where id=p_request_id;
+ if p_approve then update public.profiles set is_verified=true,updated_at=now() where id=target_id; end if;
+end $;
+revoke all on function public.review_veyra_verification(uuid,boolean) from public;
+grant execute on function public.review_veyra_verification(uuid,boolean) to authenticated;
+
 create table if not exists public.post_views (
   id uuid primary key default gen_random_uuid(),
   post_id uuid not null references public.posts(id) on delete cascade,
@@ -73,6 +111,14 @@ alter table public.post_views enable row level security;
 drop policy if exists "Creators read post views" on public.post_views;
 create policy "Creators read post views" on public.post_views for select to authenticated
 using(exists(select 1 from public.posts p where p.id=post_id and p.author_id=auth.uid()));
+
+drop policy if exists "Staff review verification requests" on public.verification_requests;
+create policy "Staff review verification requests" on public.verification_requests
+for select to authenticated using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin')));
+drop policy if exists "Staff update verification requests" on public.verification_requests;
+create policy "Staff update verification requests" on public.verification_requests
+for update to authenticated using(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin')))
+with check(exists(select 1 from public.profiles p where p.id=auth.uid() and p.role in ('owner','admin')));
 
 create table if not exists public.verification_requests (
   id uuid primary key default gen_random_uuid(),
