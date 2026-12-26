@@ -33,10 +33,11 @@ export function PostInsightsPage() {
 
 export function ReelsPage() {
   const [items,setItems]=useState([]),[urls,setUrls]=useState({}),[loading,setLoading]=useState(true),[error,setError]=useState('')
+  const viewed=useRef(new Set())
   useEffect(()=>{let alive=true;async function load(){const {data,error:e}=await supabase.rpc('get_veyra_reels',{p_limit:40});if(!alive)return;if(e){setError(e.message);setLoading(false);return}setItems(data||[]);const pairs=await Promise.all((data||[]).map(async item=>{const {data:media,error:me}=await supabase.storage.from('post-media').createSignedUrl(item.storage_path,3600);return [item.post_id,me?null:media.signedUrl]}));if(alive)setUrls(Object.fromEntries(pairs.filter(x=>x[1])));setLoading(false)}load();return()=>{alive=false}},[])
-  useEffect(()=>{items.forEach(item=>{if(urls[item.post_id])supabase.rpc('record_veyra_post_view',{p_post_id:item.post_id})})},[items,urls])
-  return <Shell eyebrow="SHORT-FORM VIDEO" title="Reels" description="Discover video posts shared by public creators on Veyra.">
-    {error&&<p className="platform-error">{error}</p>}{loading?<p className="platform-empty">Finding Reels…</p>:items.length===0?<div className="creator-empty"><Film size={28}/><strong>No Reels yet</strong><span>When public video posts are shared, they will appear here.</span></div>:<div className="veyra-reels-grid">{items.map(item=><article key={item.post_id} className="veyra-reel-card">{urls[item.post_id]?<video src={urls[item.post_id]} controls playsInline preload="metadata"/>:<div className="reel-unavailable"><Play size={24}/><span>Video preview unavailable</span></div>}<div className="veyra-reel-caption"><strong>@{item.username}</strong><p>{item.caption}</p></div></article>)}</div>}
+  function recordPlay(postId){if(viewed.current.has(postId))return;viewed.current.add(postId);supabase.rpc('record_veyra_post_view',{p_post_id:postId}).then(({error:e})=>{if(e)setError(e.message)})}
+  return <Shell eyebrow="SHORT-FORM VIDEO" title="Reels" description="Discover public videos. Scroll vertically and play the videos you want to watch.">
+    {error&&<p className="platform-error">{error}</p>}{loading?<p className="platform-empty">Finding Reels…</p>:items.length===0?<div className="creator-empty"><Film size={28}/><strong>No Reels yet</strong><span>When public video posts are shared, they will appear here.</span></div>:<div className="veyra-reels-grid">{items.map(item=><article key={item.post_id} className="veyra-reel-card">{urls[item.post_id]?<video src={urls[item.post_id]} controls playsInline preload="metadata" onPlay={()=>recordPlay(item.post_id)}/>:<div className="reel-unavailable"><Play size={24}/><span>Video preview unavailable</span></div>}<div className="veyra-reel-caption"><strong>@{item.username}</strong><p>{item.caption}</p></div></article>)}</div>}
   </Shell>
 }
 
