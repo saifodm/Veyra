@@ -70,7 +70,8 @@ drop policy if exists "Users record their own story views" on public.story_views
 create policy "Users record their own story views" on public.story_views for insert to authenticated
 with check(viewer_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
  and (s.author_id=auth.uid() or (exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
- and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))))));
+ and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))
+ and not exists(select 1 from public.blocked_users b where (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid())))));
 
 drop policy if exists "Users react to visible stories" on public.story_reactions;
 create policy "Users react to visible stories" on public.story_reactions for insert to authenticated
@@ -90,6 +91,8 @@ using(bucket_id='veyra-stories' and exists(
  and (s.author_id=auth.uid() or (
   exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')
   and (s.audience='followers' or exists(select 1 from public.close_friends cf where cf.owner_id=s.author_id and cf.friend_id=auth.uid()))
+  and not exists(select 1 from public.blocked_users b where
+   (b.blocker_id=auth.uid() and b.blocked_id=s.author_id) or (b.blocker_id=s.author_id and b.blocked_id=auth.uid()))
  ))
 ));
 
