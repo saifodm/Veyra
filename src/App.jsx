@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Search, Menu, LogOut, UserRound, ChevronDown, Settings, ShieldCheck, Hash } from 'lucide-react'
+import { Search, Menu, LogOut, UserRound, ChevronDown, Settings, ShieldCheck, Hash, BarChart3 } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import RightRail from './components/RightRail'
 import Home from './pages/Home'
@@ -8,6 +8,7 @@ import StaffDashboard from './pages/StaffDashboard'
 import Profile from './pages/Profile'
 import AuthPage from './components/AuthPage'
 import { SearchPage, ExplorePage, NotificationsPage, MessagesPage, SettingsPage, TrendingPage } from './pages/PlatformPages'
+import { CreatorDashboard, PostInsightsPage, ReelsPage, CloseFriendsPage, VerificationPage, PrivacyCenterPage } from './pages/CreatorFeatures'
 import { useAuth } from './contexts/AuthContext'
 import { isSupabaseConfigured } from './lib/supabase'
 
@@ -46,12 +47,14 @@ function SignedInApp() {
           </div>
           <NavLink to="/profile" className="account-dropdown-link"><UserRound size={16}/> My Profile</NavLink>
           <NavLink to="/settings" className="account-dropdown-link"><Settings size={16}/> Edit Settings</NavLink>
+          <NavLink to="/creator" className="account-dropdown-link"><BarChart3 size={16}/> Creator Dashboard</NavLink>
+          <NavLink to="/privacy" className="account-dropdown-link"><ShieldCheck size={16}/> Privacy & Security</NavLink>
           {(role === 'owner' || role === 'admin' || role === 'moderator') && <NavLink to="/staff" className="account-dropdown-link"><ShieldCheck size={16}/>{role === 'owner' ? 'Owner Dashboard' : role === 'admin' ? 'Admin Dashboard' : 'Staff Dashboard'}</NavLink>}
           <div className="account-dropdown-divider"/>
           <button className="account-dropdown-link account-dropdown-logout" onClick={handleSignOut}><LogOut size={16}/> Log Out</button>
         </div>
       </details></div>
-      <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="/search" element={<SearchPage/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/trending" element={<TrendingPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="/profile" element={<Profile/>}/><Route path="/profile/:username" element={<Profile/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
+      <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="/search" element={<SearchPage/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/trending" element={<TrendingPage/>}/><Route path="/reels" element={<ReelsPage/>}/><Route path="/creator" element={<CreatorDashboard/>}/><Route path="/insights" element={<PostInsightsPage/>}/><Route path="/close-friends" element={<CloseFriendsPage/>}/><Route path="/verification" element={<VerificationPage/>}/><Route path="/privacy" element={<PrivacyCenterPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="/profile" element={<Profile/>}/><Route path="/profile/:username" element={<Profile/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
     </main>
     <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink></nav>
   </div>
