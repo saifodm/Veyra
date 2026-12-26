@@ -85,7 +85,7 @@ create policy "Users record their own story views" on public.story_views for ins
 with check(viewer_id=auth.uid() and exists(select 1 from public.stories s where s.id=story_id and s.expires_at>now()
  and (s.author_id=auth.uid() or (exists(select 1 from public.profiles sp where sp.id=s.author_id and (not sp.is_private or exists(select 1 from public.follows f where f.follower_id=auth.uid() and f.followed_id=s.author_id and f.status='accepted')))
  and (s.audience='followers' or public.veyra_is_close_friend(s.author_id,auth.uid()))
- and not public.veyra_is_blocked(auth.uid(),s.author_id))));
+ and not public.veyra_is_blocked(auth.uid(),s.author_id)))));
 
 drop policy if exists "Users react to visible stories" on public.story_reactions;
 create policy "Users react to visible stories" on public.story_reactions for insert to authenticated
