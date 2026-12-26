@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, Crown, Shield, ShieldCheck, Users, Search, RefreshCw, UserRound, AlertCircle, CheckCircle2, LockKeyhole, Eye, UserCog, Flag, BarChart3, ClipboardList, X, CalendarDays, FileText } from 'lucide-react'
+import { Activity, Crown, Shield, ShieldCheck, Users, Search, RefreshCw, UserRound, AlertCircle, CheckCircle2, LockKeyhole, Eye, UserCog, Flag, BarChart3, ClipboardList, X, CalendarDays, FileText, BadgeCheck } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -142,6 +143,7 @@ export default function StaffDashboard() {
     </div>
 
     <nav className="staff-console-nav">{sections.map(item => <button key={item.id} type="button" className={section === item.id ? 'active' : ''} onClick={() => setSection(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav>
+    <div className="staff-verification-shortcut"><Link to="/staff/verification"><BadgeCheck size={15}/> Review verification requests</Link></div>
 
     {error && <div className="staff-message staff-error"><AlertCircle size={16}/>{error}</div>}
     {notice && <div className="staff-message staff-success"><CheckCircle2 size={16}/>{notice}</div>}
