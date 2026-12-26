@@ -404,6 +404,7 @@
 .message-bubble.mine .message-audio-card{background:#ffffff18;color:#fff}
 .message-media-lightbox{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:35px;background:#10130fd9;cursor:zoom-out}
 .message-media-preview{max-width:min(92vw,1100px);max-height:88vh;cursor:default}
+.message-file-preview{display:grid;justify-items:center;gap:8px;min-width:220px;padding:28px 34px;border:1px solid #ffffff30;border-radius:14px;background:#fff;color:#30372c;text-align:center}.message-file-preview strong{max-width:260px;overflow-wrap:anywhere;font-size:12px}.message-file-preview small{color:#8b9185;font-size:10px}
 .message-media-preview img,.message-media-preview video{display:block;max-width:100%;max-height:88vh;object-fit:contain;border-radius:8px}
 .message-media-close{position:absolute;top:18px;right:20px;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#ffffff20;color:white}
 @media(max-width:700px){.message-media-lightbox{padding:12px}.message-media-preview{max-width:96vw}.message-media-preview img,.message-media-preview video{max-height:82vh}.message-audio-card{min-width:220px}}
