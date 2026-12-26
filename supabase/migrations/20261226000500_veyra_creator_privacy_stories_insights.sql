@@ -94,7 +94,7 @@ using(bucket_id='veyra-stories' and exists(
 ));
 
 create or replace function public.review_veyra_verification(p_request_id uuid,p_approve boolean)
-returns void language plpgsql security definer set search_path=public as $
+returns void language plpgsql security definer set search_path=public as $$
 declare target_id uuid;
 begin
  if auth.uid() is null or not exists(select 1 from public.profiles where id=auth.uid() and role in ('owner','admin')) then
@@ -104,7 +104,7 @@ begin
  if not found then raise exception 'Pending verification request not found'; end if;
  update public.verification_requests set status=case when p_approve then 'approved' else 'rejected' end,reviewed_at=now() where id=p_request_id;
  if p_approve then update public.profiles set is_verified=true,updated_at=now() where id=target_id; end if;
-end $;
+end $$;
 revoke all on function public.review_veyra_verification(uuid,boolean) from public;
 grant execute on function public.review_veyra_verification(uuid,boolean) to authenticated;
 
@@ -213,7 +213,7 @@ create policy "Active stories respect account privacy" on public.stories for sel
 
 create or replace function public.search_veyra_people(p_query text)
 returns table(id uuid,username text,display_name text,avatar_url text,is_private boolean)
-language sql stable security definer set search_path=public as $
+language sql stable security definer set search_path=public as $$
  select p.id,p.username,p.display_name,p.avatar_url,p.is_private
  from public.profiles p
  where p.id<>auth.uid() and char_length(trim(coalesce(p_query,'')))>=2
@@ -221,12 +221,12 @@ language sql stable security definer set search_path=public as $
  and not exists(select 1 from public.blocked_users b where
   (b.blocker_id=auth.uid() and b.blocked_id=p.id) or (b.blocker_id=p.id and b.blocked_id=auth.uid()))
  order by coalesce(p.display_name,p.username) limit 30;
-$;
+$$;
 revoke all on function public.search_veyra_people(text) from public;
 grant execute on function public.search_veyra_people(text) to authenticated;
 
 create or replace function public.record_veyra_post_view(p_post_id uuid)
-returns void language plpgsql security definer set search_path=public as $$
+returns void language plpgsql security definer set search_path=public as $$$
 begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  if exists(select 1 from public.posts p where p.id=p_post_id and p.author_id<>auth.uid()) then
@@ -239,7 +239,7 @@ grant execute on function public.record_veyra_post_view(uuid) to authenticated;
 
 create or replace function public.get_veyra_creator_insights(p_days integer default 30)
 returns table(total_posts bigint,total_likes bigint,total_comments bigint,total_views bigint,total_followers bigint,period_days integer)
-language sql stable security definer set search_path=public as $$
+language sql stable security definer set search_path=public as $$$
  select
   (select count(*) from public.posts p where p.author_id=auth.uid() and p.created_at>=now()-make_interval(days=>least(greatest(coalesce(p_days,30),7),90))),
   (select count(*) from public.likes l join public.posts p on p.id=l.post_id where p.author_id=auth.uid() and l.created_at>=now()-make_interval(days=>least(greatest(coalesce(p_days,30),7),90))),
@@ -253,7 +253,7 @@ grant execute on function public.get_veyra_creator_insights(integer) to authenti
 
 create or replace function public.get_veyra_reels(p_limit integer default 30)
 returns table(post_id uuid,author_id uuid,username text,display_name text,avatar_url text,caption text,created_at timestamptz,storage_path text,media_type text)
-language sql stable security definer set search_path=public as $$
+language sql stable security definer set search_path=public as $$$
  select p.id,p.author_id,pr.username,pr.display_name,pr.avatar_url,p.caption,p.created_at,pm.storage_path,pm.media_type
  from public.posts p join public.profiles pr on pr.id=p.author_id
  join public.post_media pm on pm.post_id=p.id and pm.media_type='video'
@@ -268,7 +268,7 @@ grant execute on function public.get_veyra_reels(integer) to authenticated;
 
 create or replace function public.get_veyra_story_feed()
 returns table(story_id uuid,author_id uuid,username text,display_name text,avatar_url text,media_path text,media_type text,audience text,created_at timestamptz,expires_at timestamptz)
-language sql stable security definer set search_path=public as $$
+language sql stable security definer set search_path=public as $$$
  select s.id,s.author_id,p.username,p.display_name,p.avatar_url,s.media_path,s.media_type,s.audience,s.created_at,s.expires_at
  from public.stories s join public.profiles p on p.id=s.author_id
  where s.expires_at>now() and (
