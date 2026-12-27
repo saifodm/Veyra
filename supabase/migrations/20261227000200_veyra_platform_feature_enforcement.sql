@@ -26,9 +26,9 @@ begin
   from public.profiles p where p.id=auth.uid();
   v_role:=coalesce(v_role,'user');
 
-  select coalesce((setting_value #>> '{}')::boolean,true)
+  select coalesce((value #>> '{}')::boolean,true)
   into v_maintenance
-  from public.veyra_platform_settings where setting_key='maintenance_mode';
+  from public.veyra_platform_settings where key='maintenance_mode';
   v_maintenance:=coalesce(v_maintenance,false);
 
   if v_maintenance and v_role not in ('owner','admin','moderator') then
@@ -39,7 +39,7 @@ begin
 
   select coalesce((setting_value #>> '{}')::boolean,true)
   into v_enabled
-  from public.veyra_platform_settings where setting_key=p_key;
+  from public.veyra_platform_settings where key=p_key;
   if not coalesce(v_enabled,true) then
     raise exception '% are temporarily disabled by Veyra staff.',p_feature_label;
   end if;
