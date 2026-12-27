@@ -72,9 +72,19 @@ export default function StaffDashboard() {
         if (e) throw e
         setActivity(data || [])
       } else if (nextSection === 'audit') {
-        const { data, error: e } = await supabase.rpc('list_veyra_staff_audit')
-        if (e) throw e
-        setAudit(data || [])
+        const [legacy, extra] = await Promise.all([
+          supabase.rpc('list_veyra_staff_audit'),
+          supabase.rpc('list_veyra_staff_audit_events'),
+        ])
+        if (legacy.error) throw legacy.error
+        if (extra.error) throw extra.error
+        const legacyRows = (legacy.data || []).map(item => ({ ...item, source: 'staff' }))
+        const extraRows = (extra.data || []).map(item => ({
+          ...item,
+          target_username: item.target_type === 'announcement' ? 'announcement' : item.target_id,
+          source: 'platform',
+        }))
+        setAudit([...legacyRows, ...extraRows].sort((a,b) => new Date(b.created_at)-new Date(a.created_at)).slice(0,250))
       } else if (nextSection === 'announcements') {
         const { data, error: e } = await supabase.rpc('list_veyra_staff_announcements')
         if (e) throw e
