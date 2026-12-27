@@ -9,6 +9,7 @@ const roleOptions = ['admin', 'moderator', 'user']
 const sections = [
   { id: 'overview', label: 'Overview', icon: BarChart3 },
   { id: 'reports', label: 'Moderation', icon: Flag },
+  { id: 'content', label: 'Content', icon: FileText },
   { id: 'activity', label: 'Activity', icon: Activity },
   { id: 'audit', label: 'Audit log', icon: ClipboardList },
   { id: 'announcements', label: 'Announcements', icon: Megaphone },
@@ -40,6 +41,9 @@ export default function StaffDashboard() {
   const [platformSettings, setPlatformSettings] = useState([])
   const [healthMetrics, setHealthMetrics] = useState([])
   const [savingAnnouncement, setSavingAnnouncement] = useState(false)
+  const [contentItems, setContentItems] = useState([])
+  const [contentSearch, setContentSearch] = useState('')
+  const [contentType, setContentType] = useState('all')
   const isOwner = role === 'owner'
   const isAdmin = role === 'admin'
   const isModerator = role === 'moderator'
@@ -63,7 +67,11 @@ export default function StaffDashboard() {
   const loadPanel = useCallback(async (nextSection = section, status = reportFilter) => {
     setPanelLoading(true); setError('')
     try {
-      if (nextSection === 'reports') {
+      if (nextSection === 'content') {
+        const { data, error: e } = await supabase.rpc('list_veyra_staff_content', { p_type: contentType, p_search: contentSearch.trim(), p_limit: 150 })
+        if (e) throw e
+        setContentItems(data || [])
+      } else if (nextSection === 'reports') {
         const { data, error: e } = await supabase.rpc('list_veyra_staff_reports', { p_status: status })
         if (e) throw e
         setReports(data || [])
@@ -157,6 +165,15 @@ export default function StaffDashboard() {
     else setNotice('Platform setting updated.')
   }
 
+  async function deleteContent(item) {
+    if (!window.confirm('Permanently remove this '+item.content_type+'? This cannot be undone.')) return
+    setBusyId(item.content_id); setError(''); setNotice('')
+    const { error: e } = await supabase.rpc('delete_veyra_staff_content', { p_type: item.content_type, p_content_id: item.content_id })
+    if (e) setError(e.message)
+    else { setNotice('Content removed.'); await loadPanel('content') }
+    setBusyId('')
+  }
+
   async function updateReport(report, status) {
     setBusyId(report.id); setError('')
     const { error: e } = await supabase.rpc('set_veyra_report_status', { p_report_id: report.id, p_status: status })
@@ -227,6 +244,8 @@ export default function StaffDashboard() {
       </tbody></table></div>
       <div className="staff-footnote"><Activity size={14}/>{isOwner ? 'Owner controls are exclusive to your account. All role changes are validated by Supabase.' : isAdmin ? 'Admin controls cannot modify the Owner or another Admin.' : 'Moderator access is read-only.'}</div>
     </>}
+
+    {section === 'content' && <section className="staff-console-section"><div className="staff-section-head"><div><h2>Content management</h2><p>Review recent posts, reels, stories and comments. Removal is permanent and recorded in the audit log.</p></div><button className="staff-refresh" onClick={() => loadPanel('content')}><RefreshCw size={15}/> Refresh</button></div><form className="staff-content-search" onSubmit={event=>{event.preventDefault();loadPanel('content')}}><input value={contentSearch} onChange={e=>setContentSearch(e.target.value)} placeholder="Search by username or caption / comment"/><select value={contentType} onChange={e=>setContentType(e.target.value)}><option value="all">All content</option><option value="post">Posts & Reels</option><option value="story">Stories</option><option value="comment">Comments</option></select><button type="submit">Search</button></form>{panelLoading?<p className="staff-empty">Loading content…</p>:contentItems.length===0?<div className="staff-empty-card"><FileText size={22}/><strong>No content found</strong><span>Try another search or content type.</span></div>:<div className="staff-content-list">{contentItems.map(item=><article className="staff-content-item" key={item.content_type+item.content_id}><div className="staff-content-kind">{item.content_type==='post'?(item.media_type==='video'?'Reel':'Post'):item.content_type}</div><div className="staff-content-copy"><strong>@{item.author_username||'unknown'}</strong><p>{item.content_text||'No text content'}</p><small>{new Date(item.created_at).toLocaleString()} · {item.visibility||'—'}</small></div><button className="staff-content-remove" disabled={busyId===item.content_id} onClick={()=>deleteContent(item)}><Trash2 size={15}/> Remove</button></article>)}</div>}</section>}
 
     {section === 'reports' && <section className="staff-console-section"><div className="staff-section-head"><div><h2>Moderation center</h2><p>Review user reports and record moderation outcomes.</p></div><button className="staff-refresh" onClick={() => loadPanel('reports')}><RefreshCw size={15}/> Refresh</button></div><div className="staff-directory-tabs">{['open','reviewing','resolved','dismissed','all'].map(s => <button type="button" className={reportFilter === s ? 'active' : ''} onClick={() => setReportFilter(s)} key={s}>{s[0].toUpperCase()+s.slice(1)}</button>)}</div>{panelLoading ? <p className="staff-empty">Loading reports…</p> : reports.length === 0 ? <div className="staff-empty-card"><Flag size={22}/><strong>No reports in this view</strong><span>Reports submitted by users will appear here.</span></div> : <div className="staff-report-list">{reports.map(report => <article className="staff-report" key={report.id}><div className="staff-report-top"><span className="role-pill">{report.status}</span><small>{new Date(report.created_at).toLocaleString()}</small></div><h3>{report.reason}</h3><p>{report.details || 'No additional details provided.'}</p><div className="staff-report-meta">Reported by @{report.reporter_username || 'deleted account'}{report.target_username ? ` · Account @${report.target_username}` : ''}</div>{report.post_caption && <blockquote>{report.post_caption}</blockquote>}{report.comment_body && <blockquote>{report.comment_body}</blockquote>}<div className="staff-report-actions">{report.status !== 'reviewing' && report.status !== 'resolved' && <button onClick={() => updateReport(report,'reviewing')} disabled={busyId === report.id}>Mark reviewing</button>}{report.status !== 'resolved' && <button onClick={() => updateReport(report,'resolved')} disabled={busyId === report.id}>Resolve</button>}{report.status !== 'dismissed' && <button onClick={() => updateReport(report,'dismissed')} disabled={busyId === report.id}>Dismiss</button>}</div></article>)}</div>}</section>}
 
