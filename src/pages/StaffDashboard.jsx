@@ -108,7 +108,7 @@ export default function StaffDashboard() {
       }
     } catch (e) { setError(e.message || 'Could not load this dashboard section.') }
     finally { setPanelLoading(false) }
-  }, [section, reportFilter])
+  }, [section, reportFilter, contentType, contentSearch])
 
   useEffect(() => { load() }, [load])
   useEffect(() => { if (section !== 'overview') loadPanel(section, reportFilter) }, [section, reportFilter, loadPanel])
