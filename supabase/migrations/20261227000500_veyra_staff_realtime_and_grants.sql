@@ -3,7 +3,7 @@ grant select on public.veyra_staff_announcements to authenticated;
 
 update public.veyra_platform_settings
 set description='Temporarily blocks post publishing, stories, direct messages and media uploads for non-staff. Browsing remains available.'
-where setting_key='maintenance_mode';
+where key='maintenance_mode';
 
 do $veyra_publication$
 begin
