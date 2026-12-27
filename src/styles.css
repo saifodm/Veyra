@@ -829,3 +829,18 @@
 .veyra-announcement-banner strong{display:block;font-size:13px}
 .veyra-announcement-banner p{margin:4px 0 0;font-size:12px;line-height:1.55;white-space:pre-wrap}
 .veyra-announcement-banner>button{padding:5px;border-radius:8px;color:inherit;opacity:.7}
+
+
+.staff-content-search{display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:9px;margin:18px 0}
+.staff-content-search input,.staff-content-search select{min-width:0;border:1px solid #e8eae4;border-radius:10px;padding:10px 12px;background:#fff;color:#30332e;font:inherit;font-size:12px}
+.staff-content-search button{padding:0 16px;border-radius:10px;background:#222b21;color:#fff;font-size:12px;font-weight:700}
+.staff-content-list{display:grid;gap:9px}
+.staff-content-item{display:flex;align-items:center;gap:14px;padding:14px;border:1px solid #eceee9;border-radius:13px;background:#fff}
+.staff-content-kind{width:72px;flex:0 0 72px;text-transform:capitalize;font-size:11px;font-weight:800;color:#667060}
+.staff-content-copy{flex:1;min-width:0}
+.staff-content-copy strong{font-size:13px}
+.staff-content-copy p{margin:4px 0;color:#62665f;font-size:12px;line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.staff-content-copy small{color:#969a91;font-size:10px}
+.staff-content-remove{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #f0dfda;border-radius:9px;color:#a24f44;font-size:11px;font-weight:700;flex:0 0 auto}
+.staff-content-remove:disabled{opacity:.5;cursor:wait}
+@media(max-width:640px){.staff-content-search{grid-template-columns:1fr 1fr}.staff-content-search input{grid-column:1/-1}.staff-content-item{align-items:flex-start;flex-wrap:wrap}.staff-content-copy{min-width:calc(100% - 90px)}.staff-content-remove{margin-left:auto}}
