@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, Crown, Shield, ShieldCheck, Users, Search, RefreshCw, UserRound, AlertCircle, CheckCircle2, LockKeyhole, Eye, UserCog, Flag, BarChart3, ClipboardList, X, CalendarDays, FileText, BadgeCheck } from 'lucide-react'
+import { Activity, Crown, Shield, ShieldCheck, Users, Search, RefreshCw, UserRound, AlertCircle, CheckCircle2, LockKeyhole, Eye, UserCog, Flag, BarChart3, ClipboardList, X, CalendarDays, FileText, BadgeCheck, Megaphone, Server, Settings2, Trash2, Plus, Save } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
@@ -11,6 +11,9 @@ const sections = [
   { id: 'reports', label: 'Moderation', icon: Flag },
   { id: 'activity', label: 'Activity', icon: Activity },
   { id: 'audit', label: 'Audit log', icon: ClipboardList },
+  { id: 'announcements', label: 'Announcements', icon: Megaphone },
+  { id: 'controls', label: 'Platform controls', icon: Settings2 },
+  { id: 'health', label: 'System health', icon: Server },
 ]
 
 export default function StaffDashboard() {
@@ -32,6 +35,11 @@ export default function StaffDashboard() {
   const [activity, setActivity] = useState([])
   const [audit, setAudit] = useState([])
   const [panelLoading, setPanelLoading] = useState(false)
+  const [announcements, setAnnouncements] = useState([])
+  const [announcementForm, setAnnouncementForm] = useState({ id: '', title: '', body: '', severity: 'info', is_published: true, ends_at: '' })
+  const [platformSettings, setPlatformSettings] = useState([])
+  const [healthMetrics, setHealthMetrics] = useState([])
+  const [savingAnnouncement, setSavingAnnouncement] = useState(false)
   const isOwner = role === 'owner'
   const isAdmin = role === 'admin'
   const isModerator = role === 'moderator'
@@ -67,6 +75,18 @@ export default function StaffDashboard() {
         const { data, error: e } = await supabase.rpc('list_veyra_staff_audit')
         if (e) throw e
         setAudit(data || [])
+      } else if (nextSection === 'announcements') {
+        const { data, error: e } = await supabase.rpc('list_veyra_staff_announcements')
+        if (e) throw e
+        setAnnouncements(data || [])
+      } else if (nextSection === 'controls') {
+        const { data, error: e } = await supabase.rpc('get_veyra_platform_settings')
+        if (e) throw e
+        setPlatformSettings(data || [])
+      } else if (nextSection === 'health') {
+        const { data, error: e } = await supabase.rpc('get_veyra_system_health')
+        if (e) throw e
+        setHealthMetrics(data || [])
       }
     } catch (e) { setError(e.message || 'Could not load this dashboard section.') }
     finally { setPanelLoading(false) }
@@ -97,6 +117,34 @@ export default function StaffDashboard() {
     if (posts.error) setError(current => current || posts.error.message)
     else setUserPosts(posts.data || [])
     setDetailLoading(false)
+  }
+
+  async function saveAnnouncement(event) {
+    event.preventDefault()
+    if (!canManage) return
+    setSavingAnnouncement(true); setError(''); setNotice('')
+    const { error: e } = await supabase.rpc('save_veyra_staff_announcement', {
+      p_id: announcementForm.id || null, p_title: announcementForm.title.trim(), p_body: announcementForm.body.trim(),
+      p_severity: announcementForm.severity, p_is_published: !!announcementForm.is_published,
+      p_ends_at: announcementForm.ends_at ? new Date(announcementForm.ends_at).toISOString() : null,
+    })
+    if (e) setError(e.message)
+    else { setNotice('Announcement saved.'); setAnnouncementForm({ id: '', title: '', body: '', severity: 'info', is_published: true, ends_at: '' }); await loadPanel('announcements') }
+    setSavingAnnouncement(false)
+  }
+
+  async function deleteAnnouncement(id) {
+    if (!canManage || !window.confirm('Delete this announcement?')) return
+    const { error: e } = await supabase.rpc('delete_veyra_staff_announcement', { p_id: id })
+    if (e) setError(e.message); else { setNotice('Announcement deleted.'); await loadPanel('announcements') }
+  }
+
+  async function changePlatformSetting(key, value) {
+    if (!isOwner) return
+    setPlatformSettings(items => items.map(item => item.setting_key === key ? { ...item, setting_value: value } : item))
+    const { error: e } = await supabase.rpc('set_veyra_platform_setting', { p_key: key, p_value: value })
+    if (e) { setError(e.message); await loadPanel('controls') }
+    else setNotice('Platform setting updated.')
   }
 
   async function updateReport(report, status) {
@@ -173,6 +221,12 @@ export default function StaffDashboard() {
     {section === 'reports' && <section className="staff-console-section"><div className="staff-section-head"><div><h2>Moderation center</h2><p>Review user reports and record moderation outcomes.</p></div><button className="staff-refresh" onClick={() => loadPanel('reports')}><RefreshCw size={15}/> Refresh</button></div><div className="staff-directory-tabs">{['open','reviewing','resolved','dismissed','all'].map(s => <button type="button" className={reportFilter === s ? 'active' : ''} onClick={() => setReportFilter(s)} key={s}>{s[0].toUpperCase()+s.slice(1)}</button>)}</div>{panelLoading ? <p className="staff-empty">Loading reports…</p> : reports.length === 0 ? <div className="staff-empty-card"><Flag size={22}/><strong>No reports in this view</strong><span>Reports submitted by users will appear here.</span></div> : <div className="staff-report-list">{reports.map(report => <article className="staff-report" key={report.id}><div className="staff-report-top"><span className="role-pill">{report.status}</span><small>{new Date(report.created_at).toLocaleString()}</small></div><h3>{report.reason}</h3><p>{report.details || 'No additional details provided.'}</p><div className="staff-report-meta">Reported by @{report.reporter_username || 'deleted account'}{report.target_username ? ` · Account @${report.target_username}` : ''}</div>{report.post_caption && <blockquote>{report.post_caption}</blockquote>}{report.comment_body && <blockquote>{report.comment_body}</blockquote>}<div className="staff-report-actions">{report.status !== 'reviewing' && report.status !== 'resolved' && <button onClick={() => updateReport(report,'reviewing')} disabled={busyId === report.id}>Mark reviewing</button>}{report.status !== 'resolved' && <button onClick={() => updateReport(report,'resolved')} disabled={busyId === report.id}>Resolve</button>}{report.status !== 'dismissed' && <button onClick={() => updateReport(report,'dismissed')} disabled={busyId === report.id}>Dismiss</button>}</div></article>)}</div>}</section>}
 
     {section === 'activity' && <section className="staff-console-section"><div className="staff-section-head"><div><h2>Platform activity</h2><p>Lifetime totals and activity recorded during the last seven days.</p></div><button className="staff-refresh" onClick={() => loadPanel('activity')}><RefreshCw size={15}/> Refresh</button></div>{panelLoading ? <p className="staff-empty">Loading activity…</p> : <div className="staff-activity-grid">{activity.map(item => <article className="staff-activity-card" key={item.metric}><span>{item.metric}</span><strong>{Number(item.total).toLocaleString()}</strong><small>{Number(item.last_7_days).toLocaleString()} in the last 7 days</small></article>)}</div>}</section>}
+
+    {section === 'announcements' && <section className="staff-console-section"><div className="staff-section-head"><div><h2>Platform announcements</h2><p>Publish notices for everyone or schedule an end date. Only Owner and Admin can manage announcements.</p></div><button className="staff-refresh" onClick={() => loadPanel('announcements')}><RefreshCw size={15}/> Refresh</button></div>{canManage && <form className="staff-announcement-form" onSubmit={saveAnnouncement}><label>Announcement title<input required maxLength={100} value={announcementForm.title} onChange={e=>setAnnouncementForm(v=>({...v,title:e.target.value}))} placeholder="What's happening on Veyra?"/></label><label>Message<textarea required maxLength={1200} rows={3} value={announcementForm.body} onChange={e=>setAnnouncementForm(v=>({...v,body:e.target.value}))} placeholder="Write an update for the community…"/></label><div className="staff-announcement-fields"><label>Type<select value={announcementForm.severity} onChange={e=>setAnnouncementForm(v=>({...v,severity:e.target.value}))}><option value="info">Information</option><option value="success">Good news</option><option value="warning">Warning</option><option value="critical">Important</option></select></label><label>End date (optional)<input type="datetime-local" value={announcementForm.ends_at} onChange={e=>setAnnouncementForm(v=>({...v,ends_at:e.target.value}))}/></label></div><label className="staff-inline-check"><input type="checkbox" checked={announcementForm.is_published} onChange={e=>setAnnouncementForm(v=>({...v,is_published:e.target.checked}))}/> Publish immediately</label><button className="staff-primary-action" disabled={savingAnnouncement}><Save size={15}/>{savingAnnouncement?'Saving…':'Publish announcement'}</button></form>}{panelLoading?<p className="staff-empty">Loading announcements…</p>:announcements.length===0?<div className="staff-empty-card"><Megaphone size={22}/><strong>No announcements yet</strong><span>Published and draft announcements will appear here.</span></div>:<div className="staff-announcement-list">{announcements.map(item=><article key={item.id} className="staff-announcement-item"><div><span className={'staff-announcement-severity '+item.severity}>{item.severity}</span><strong>{item.title}</strong><p>{item.body}</p><small>{item.is_published?'Published':'Draft'} · {new Date(item.created_at).toLocaleString()}{item.ends_at?' · Ends '+new Date(item.ends_at).toLocaleString():''}</small></div>{canManage&&<button aria-label="Delete announcement" onClick={()=>deleteAnnouncement(item.id)}><Trash2 size={16}/></button>}</article>)}</div>}</section>}
+
+    {section === 'controls' && <section className="staff-console-section"><div className="staff-section-head"><div><h2>Platform controls</h2><p>Emergency and feature access switches. These settings are Owner-only and are stored server-side.</p></div><button className="staff-refresh" onClick={() => loadPanel('controls')}><RefreshCw size={15}/> Refresh</button></div>{!isOwner&&<div className="staff-empty-card"><LockKeyhole size={22}/><strong>Owner permission required</strong><span>Only the Owner can change platform-wide controls.</span></div>}{isOwner&&<div className="staff-control-list">{platformSettings.map(item=><article key={item.setting_key} className="staff-control-row"><div><strong>{item.label}</strong><p>{item.description}</p></div><label className="staff-toggle"><input type="checkbox" checked={item.setting_value===true} onChange={e=>changePlatformSetting(item.setting_key,e.target.checked)}/><span/></label></article>)}</div>}</section>}
+
+    {section === 'health' && <section className="staff-console-section"><div className="staff-section-head"><div><h2>System health</h2><p>Live database and content totals from Supabase. This is a lightweight operational check, not infrastructure uptime monitoring.</p></div><button className="staff-refresh" onClick={() => loadPanel('health')}><RefreshCw size={15}/> Refresh</button></div>{panelLoading?<p className="staff-empty">Checking system…</p>:<div className="staff-activity-grid">{healthMetrics.map(item=><article className="staff-activity-card" key={item.metric}><span>{item.metric.replaceAll('_',' ')}</span><strong>{Number(item.total).toLocaleString()}</strong><small>{item.status || 'Database count'}</small></article>)}</div>}</section>}
 
     {section === 'audit' && <section className="staff-console-section"><div className="staff-section-head"><div><h2>Administrative audit log</h2><p>Role changes and moderation actions recorded by Veyra.</p></div><button className="staff-refresh" onClick={() => loadPanel('audit')}><RefreshCw size={15}/> Refresh</button></div>{panelLoading ? <p className="staff-empty">Loading audit log…</p> : audit.length === 0 ? <div className="staff-empty-card"><ClipboardList size={22}/><strong>No administrative actions yet</strong><span>Recorded role and report status changes will appear here.</span></div> : <div className="staff-audit-list">{audit.map(item => <article key={item.id}><span className="staff-audit-icon"><FileText size={15}/></span><div><strong>{item.action.replaceAll('_',' ')}</strong><small>By @{item.actor_username || 'system'}{item.target_username ? ` · Target @${item.target_username}` : ''}</small></div><time>{new Date(item.created_at).toLocaleString()}</time></article>)}</div>}</section>}
 
