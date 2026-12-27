@@ -71,6 +71,13 @@ export function AuthProvider({ children }) {
     recoveryMode,
     async signUp({ email, password, username, displayName }) {
       if (!supabase) throw new Error('Supabase is not configured. Check your .env file.')
+      const { data: platformRows, error: platformError } = await supabase.rpc('get_veyra_public_platform_state')
+      if (!platformError) {
+        const registrationSetting = (platformRows || []).find(row => row.setting_key === 'registrations_enabled')
+        if (registrationSetting && registrationSetting.setting_value === false) {
+          throw new Error('New account registration is temporarily disabled by Veyra staff.')
+        }
+      }
       return supabase.auth.signUp({
         email: email.trim(),
         password,
