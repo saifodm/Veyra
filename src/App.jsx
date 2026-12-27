@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Routes, Route, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { Search, Menu, LogOut, UserRound, ChevronDown, Settings, ShieldCheck, Hash, BarChart3 } from 'lucide-react'
+import { Search, Menu, LogOut, UserRound, ChevronDown, Settings, ShieldCheck, Hash, BarChart3, Megaphone, X } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import RightRail from './components/RightRail'
 import Home from './pages/Home'
@@ -10,6 +10,7 @@ import AuthPage from './components/AuthPage'
 import { SearchPage, ExplorePage, NotificationsPage, MessagesPage, SettingsPage, TrendingPage } from './pages/PlatformPages'
 import { CreatorDashboard, PostInsightsPage, CreatePostPage, PostDetailPage, ReelsPage, CloseFriendsPage, VerificationPage, PrivacyCenterPage, VerificationReviewPage } from './pages/CreatorFeatures'
 import { useAuth } from './contexts/AuthContext'
+import { supabase } from './lib/supabase'
 import { isSupabaseConfigured } from './lib/supabase'
 
 const pageNames = { '/staff': 'Staff dashboard', '/search': 'Search', '/explore': 'Explore', '/trending': 'Trending', '/reels': 'Reels', '/messages': 'Messages', '/notifications': 'Notifications', '/profile': 'Your profile', '/settings': 'Settings', '/create': 'Create a post' }
@@ -23,6 +24,9 @@ function SignedInApp() {
   const [searchText,setSearchText]=useState('')
   const [searchResults,setSearchResults]=useState([])
   const [searchOpen,setSearchOpen]=useState(false)
+  const [activeAnnouncement,setActiveAnnouncement]=useState(null)
+  const [dismissedAnnouncement,setDismissedAnnouncement]=useState('')
+  useEffect(()=>{let alive=true;const load=async()=>{const now=new Date().toISOString();const {data,error}=await supabase.from('veyra_staff_announcements').select('id,title,body,severity,created_at').eq('is_published',true).or('ends_at.is.null,ends_at.gt.'+now).order('created_at',{ascending:false}).limit(1).maybeSingle();if(alive&&!error)setActiveAnnouncement(data||null)};load();const channel=supabase.channel('veyra-announcement-banner').on('postgres_changes',{event:'*',schema:'public',table:'veyra_staff_announcements'},load).subscribe();return()=>{alive=false;supabase.removeChannel(channel)}},[])
   useEffect(()=>{let active=true;const term=searchText.trim();if(term.length<2){setSearchResults([]);return}const timer=setTimeout(async()=>{const {supabase}=await import('./lib/supabase');const [main,people]=await Promise.all([supabase.rpc('search_veyra',{p_query:term}),supabase.rpc('search_veyra_people',{p_query:term})]);const users=(people.data||[]).map(person=>({id:person.id,result_type:'user',title:person.display_name||person.username,subtitle:'@'+person.username,avatar_url:person.avatar_url,is_private:person.is_private}));const existing=new Set((main.data||[]).filter(item=>item.result_type==='user').map(item=>item.id));if(active)setSearchResults([...(main.data||[]),...users.filter(item=>!existing.has(item.id))])},220);return()=>{active=false;clearTimeout(timer)}},[searchText])
   async function handleSignOut() {
     try { await signOut(); navigate('/', { replace: true }) }
@@ -54,6 +58,7 @@ function SignedInApp() {
           <button className="account-dropdown-link account-dropdown-logout" onClick={handleSignOut}><LogOut size={16}/> Log Out</button>
         </div>
       </details></div>
+      {activeAnnouncement&&dismissedAnnouncement!==activeAnnouncement.id&&<aside className={'veyra-announcement-banner '+activeAnnouncement.severity}><span className="veyra-announcement-mark"><Megaphone size={17}/></span><div><strong>{activeAnnouncement.title}</strong><p>{activeAnnouncement.body}</p></div><button type="button" aria-label="Dismiss announcement" onClick={()=>setDismissedAnnouncement(activeAnnouncement.id)}><X size={17}/></button></aside>}
       <div className="content-grid"><Routes><Route path="/" element={<Home/>}/><Route path="/staff" element={role === 'owner' || role === 'admin' || role === 'moderator' ? <StaffDashboard/> : <Placeholder title="Staff access required"/>}/><Route path="/search" element={<SearchPage/>}/><Route path="/explore" element={<ExplorePage/>}/><Route path="/trending" element={<TrendingPage/>}/><Route path="/reels" element={<ReelsPage/>}/><Route path="/create" element={<CreatePostPage/>}/><Route path="/post/:id" element={<PostDetailPage/>}/><Route path="/creator" element={<CreatorDashboard/>}/><Route path="/insights" element={<PostInsightsPage/>}/><Route path="/close-friends" element={<CloseFriendsPage/>}/><Route path="/verification" element={<VerificationPage/>}/><Route path="/staff/verification" element={role === 'owner' || role === 'admin' ? <VerificationReviewPage/> : <Placeholder title="Staff access required"/>}/><Route path="/privacy" element={<PrivacyCenterPage/>}/><Route path="/notifications" element={<NotificationsPage/>}/><Route path="/messages" element={<MessagesPage/>}/><Route path="/settings" element={<SettingsPage/>}/><Route path="/profile" element={<Profile/>}/><Route path="/profile/:username" element={<Profile/>}/><Route path="*" element={<Placeholder title={title || 'Welcome to Veyra'}/>}/></Routes>{location.pathname !== '/staff' && <RightRail/>}</div>
     </main>
     <nav className="mobile-nav"><NavLink to="/" end>Home</NavLink><NavLink to="/explore">Explore</NavLink><NavLink to="/create">Create</NavLink><NavLink to="/messages">Inbox</NavLink><NavLink to="/profile">Profile</NavLink></nav>
