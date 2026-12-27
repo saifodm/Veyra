@@ -13,14 +13,19 @@ create table if not exists public.veyra_staff_announcements (
   updated_at timestamptz not null default now()
 );
 
-create table if not exists public.veyra_platform_settings (
-  setting_key text primary key,
-  setting_value jsonb not null default 'false'::jsonb,
-  label text not null,
-  description text not null,
-  updated_by uuid references auth.users(id) on delete set null,
-  updated_at timestamptz not null default now()
-);
+-- Reuse the existing Veyra settings table (key/value schema) without replacing existing settings.
+alter table public.veyra_platform_settings
+  add column if not exists label text,
+  add column if not exists description text;
+
+update public.veyra_platform_settings
+set label = coalesce(label, initcap(replace(key, '_', ' '))),
+    description = coalesce(description, 'Platform setting managed by Veyra staff.')
+where label is null or description is null;
+
+alter table public.veyra_platform_settings
+  alter column label set not null,
+  alter column description set not null;
 
 create table if not exists public.veyra_staff_audit_events (
   id uuid primary key default gen_random_uuid(),
@@ -46,7 +51,7 @@ create policy "Published Veyra announcements are readable"
 on public.veyra_staff_announcements for select to authenticated
 using (is_published = true and (ends_at is null or ends_at > now()));
 
-insert into public.veyra_platform_settings (setting_key, setting_value, label, description)
+insert into public.veyra_platform_settings (key, value, label, description)
 values
  ('maintenance_mode','false'::jsonb,'Maintenance mode','Show a maintenance notice and prepare the platform for restricted access.'),
  ('registrations_enabled','true'::jsonb,'New registrations','Allow new users to create Veyra accounts.'),
@@ -54,7 +59,7 @@ values
  ('stories_enabled','true'::jsonb,'Stories','Allow members to publish stories.'),
  ('messaging_enabled','true'::jsonb,'Direct messages','Allow members to send direct messages.'),
  ('uploads_enabled','true'::jsonb,'Media uploads','Allow photo and video uploads.')
-on conflict (setting_key) do nothing;
+on conflict (key) do update set label=excluded.label, description=excluded.description;
 
 create or replace function public.veyra_staff_current_role()
 returns text
@@ -156,7 +161,7 @@ begin
   if public.veyra_staff_current_role() <> 'owner' then
     raise exception 'Owner permission required';
   end if;
-  return query select s.setting_key,s.setting_value,s.label,s.description,s.updated_at
+  return query select s.key,s.value,s.label,s.description,s.updated_at
   from public.veyra_platform_settings s order by s.label;
 end;
 $veyra_get_settings$;
@@ -175,7 +180,7 @@ begin
   if jsonb_typeof(p_value) <> 'boolean' then
     raise exception 'Platform switches must be boolean';
   end if;
-  select setting_value into v_old from public.veyra_platform_settings where setting_key=p_key;
+  select value into v_old from public.veyra_platform_settings where key=p_key;
   if not found then raise exception 'Unknown platform setting'; end if;
   update public.veyra_platform_settings
     set setting_value=p_value,updated_by=auth.uid(),updated_at=now()
