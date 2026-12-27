@@ -49,6 +49,7 @@ export default function StaffDashboard() {
   const isModerator = role === 'moderator'
   const canManage = isOwner || isAdmin
   const canSeeEmail = canManage
+  const visibleSections = sections.filter(item => (item.id !== 'announcements' || canManage) && (item.id !== 'controls' || isOwner))
 
   const load = useCallback(async (search = '') => {
     if (!supabase) return
@@ -217,7 +218,7 @@ export default function StaffDashboard() {
       <div className={`staff-current-role role-pill role-${role}`}>{isOwner ? <Crown size={15}/> : isAdmin ? <ShieldCheck size={15}/> : <Shield size={15}/>}<span>{roleLabels[role] || 'User'}</span></div>
     </div>
 
-    <nav className="staff-console-nav">{sections.map(item => <button key={item.id} type="button" className={section === item.id ? 'active' : ''} onClick={() => setSection(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav>
+    <nav className="staff-console-nav">{visibleSections.map(item => <button key={item.id} type="button" className={section === item.id ? 'active' : ''} onClick={() => setSection(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav>
     {(isOwner || isAdmin) && <div className="staff-verification-shortcut"><Link to="/staff/verification"><BadgeCheck size={15}/> Review verification requests</Link></div>}
 
     {error && <div className="staff-message staff-error"><AlertCircle size={16}/>{error}</div>}
