@@ -819,3 +819,13 @@
 .staff-toggle input:checked+span:after{transform:translateX(19px)}
 .staff-toggle input:focus-visible+span{outline:3px solid #cbd9c7;outline-offset:2px}
 @media(max-width:640px){.staff-announcement-fields{grid-template-columns:1fr}.staff-control-row{padding:14px}.staff-announcement-item{padding:14px}}
+
+
+.veyra-announcement-banner{max-width:1120px;margin:18px auto 0;display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border:1px solid #e7e9e3;border-radius:14px;background:#f7f9f5;color:#2c3429}
+.veyra-announcement-banner.warning,.veyra-announcement-banner.critical{background:#fff8f2;border-color:#f1dfd2;color:#70432f}
+.veyra-announcement-banner.success{background:#f2f8f0;border-color:#dfeadd;color:#36543a}
+.veyra-announcement-mark{width:30px;height:30px;flex:0 0 30px;border-radius:9px;background:#e8ede5;display:grid;place-items:center}
+.veyra-announcement-banner>div{flex:1;min-width:0}
+.veyra-announcement-banner strong{display:block;font-size:13px}
+.veyra-announcement-banner p{margin:4px 0 0;font-size:12px;line-height:1.55;white-space:pre-wrap}
+.veyra-announcement-banner>button{padding:5px;border-radius:8px;color:inherit;opacity:.7}
