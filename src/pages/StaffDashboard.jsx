@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, Crown, Shield, ShieldCheck, Users, Search, RefreshCw, UserRound, AlertCircle, CheckCircle2, LockKeyhole, Eye, UserCog, Flag, BarChart3, ClipboardList, X, CalendarDays, FileText, BadgeCheck, Megaphone, Server, Settings2, Trash2, Plus, Save } from 'lucide-react'
+import { Activity, Crown, Shield, ShieldCheck, Users, Search, RefreshCw, UserRound, AlertCircle, CheckCircle2, LockKeyhole, Eye, UserCog, Flag, BarChart3, ClipboardList, X, CalendarDays, FileText, BadgeCheck, Megaphone, Server, Settings2, Trash2, Plus, Save, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
@@ -219,7 +219,7 @@ export default function StaffDashboard() {
       <div className={`staff-current-role role-pill role-${role}`}>{isOwner ? <Crown size={15}/> : isAdmin ? <ShieldCheck size={15}/> : <Shield size={15}/>}<span>{roleLabels[role] || 'User'}</span></div>
     </div>
 
-    <nav className="staff-console-nav">{visibleSections.map(item => <button key={item.id} type="button" className={section === item.id ? 'active' : ''} onClick={() => setSection(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav>
+    <div className="staff-console-nav-shell"><button className="staff-nav-arrow" type="button" aria-label="Scroll dashboard tabs left" onClick={() => document.querySelector('.staff-console-nav')?.scrollBy({ left: -260, behavior: 'smooth' })}><ChevronLeft size={17}/></button><nav className="staff-console-nav">{visibleSections.map(item => <button key={item.id} type="button" className={section === item.id ? 'active' : ''} onClick={() => setSection(item.id)}><item.icon size={15}/>{item.label}</button>)}</nav><button className="staff-nav-arrow" type="button" aria-label="Scroll dashboard tabs right" onClick={() => document.querySelector('.staff-console-nav')?.scrollBy({ left: 260, behavior: 'smooth' })}><ChevronRight size={17}/></button></div>
     {(isOwner || isAdmin) && <div className="staff-verification-shortcut"><Link to="/staff/verification"><BadgeCheck size={15}/> Review verification requests</Link></div>}
 
     {error && <div className="staff-message staff-error"><AlertCircle size={16}/>{error}</div>}
