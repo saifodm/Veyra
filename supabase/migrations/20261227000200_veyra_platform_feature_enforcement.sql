@@ -6,7 +6,7 @@ stable
 security definer
 set search_path = public
 as $veyra_public_state$
-  select s.setting_key,s.setting_value
+  select s.key,s.value
   from public.veyra_platform_settings s;
 $veyra_public_state$;
 
@@ -37,7 +37,7 @@ begin
 
   if v_role in ('owner','admin','moderator') then return; end if;
 
-  select coalesce((setting_value #>> '{}')::boolean,true)
+  select coalesce((value #>> '{}')::boolean,true)
   into v_enabled
   from public.veyra_platform_settings where key=p_key;
   if not coalesce(v_enabled,true) then
